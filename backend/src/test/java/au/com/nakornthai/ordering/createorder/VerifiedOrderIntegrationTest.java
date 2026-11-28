@@ -127,7 +127,8 @@ class VerifiedOrderIntegrationTest {
   mvc.perform(get("/api/orders/"+id)).andExpect(status().isNotFound());
   mvc.perform(get("/api/orders/"+id).header("X-Order-Token","b".repeat(64))).andExpect(status().isNotFound());
   jdbc.update("UPDATE restaurant_order SET status='READY' WHERE id=?",id);em.clear();
-  mvc.perform(get("/api/orders/"+id).header("X-Order-Token",token)).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("READY"));
+  mvc.perform(get("/api/orders/"+id).header("X-Order-Token",token)).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("READY"))
+    .andExpect(jsonPath("$.financialSnapshot.baseTotalMinor").value(1990)).andExpect(jsonPath("$.financialSnapshot.holidaySurchargeMinor").value(0));
   String started=mvc.perform(post("/api/order-verification/start").with(csrf()).contentType("application/json").content(json.writeValueAsString(Map.of("orderId",id,"channel","sms")))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
   String challenge=json.readTree(started).path("challengeId").asText();
   String checked=mvc.perform(post("/api/order-verification/check").with(csrf()).contentType("application/json").content(json.writeValueAsString(Map.of("challengeId",challenge,"code","123456")))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
@@ -149,7 +150,9 @@ class VerifiedOrderIntegrationTest {
           .andExpect(jsonPath("$.paymentStatus").value("PAYMENT_DUE"))
           .andExpect(jsonPath("$.email").value("guest@example.test"))
           .andExpect(jsonPath("$.items[0].lineTotalMinor").value(1990))
-          .andExpect(jsonPath("$.subtotalMinor").value(1990));
+          .andExpect(jsonPath("$.subtotalMinor").value(1990))
+          .andExpect(jsonPath("$.financialSnapshot.baseTotalMinor").value(1990))
+          .andExpect(jsonPath("$.financialSnapshot.holidaySurchargeMinor").value(0));
   mvc.perform(get("/api/staff/orders/"+id).with(user("kitchen").roles("BOH"))).andExpect(status().isOk()).andExpect(jsonPath("$.customerName").doesNotExist());
   jdbc.update("UPDATE restaurant_order SET status='ACCEPTED' WHERE id=?",id);em.clear();
   mvc.perform(get("/api/staff/orders/"+id).with(user("kitchen").roles("BOH"))).andExpect(status().isOk())
@@ -195,7 +198,10 @@ class VerifiedOrderIntegrationTest {
   UUID challenge=UUID.fromString(json.readTree(result).path("id").asText());
   verify(provider).start("+61412345678","sms");
   mvc.perform(post("/api/orders/contact-verifications/"+challenge+"/verify").with(csrf()).contentType("application/json").content("{\"code\":\"123456\"}")).andExpect(status().isOk()).andExpect(jsonPath("$.verified").value(true));
-  create(challenge,"(0412) 345-678",null,"PAY_AT_RESTAURANT").andExpect(status().isCreated()).andExpect(jsonPath("$.status").value("NEW")).andExpect(jsonPath("$.paidAt").doesNotExist());
+  create(challenge,"(0412) 345-678",null,"PAY_AT_RESTAURANT").andExpect(status().isCreated()).andExpect(jsonPath("$.status").value("NEW")).andExpect(jsonPath("$.paidAt").doesNotExist())
+    .andExpect(jsonPath("$.financialSnapshot.baseTotalMinor").value(1990))
+    .andExpect(jsonPath("$.financialSnapshot.holidaySurchargeMinor").value(0))
+    .andExpect(jsonPath("$.financialSnapshot.holidayApplicableDate").value("2030-10-01"));
   flush();assertEquals("+61412345678",jdbc.queryForObject("SELECT phone FROM restaurant_order WHERE id=?",String.class,id));
   assertTrue(jdbc.queryForObject("SELECT phone_verified FROM restaurant_order WHERE id=?",Boolean.class,id));
   assertEquals(id,jdbc.queryForObject("SELECT consumed_order_id FROM contact_verification WHERE id=?",UUID.class,challenge));

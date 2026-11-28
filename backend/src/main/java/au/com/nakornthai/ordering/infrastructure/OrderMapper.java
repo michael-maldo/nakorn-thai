@@ -15,7 +15,7 @@ public class OrderMapper {
                             i.getId(), i.getSnapshotVersion(), i.getCollectionId(), i.getCollectionName(), i.getCollectionSlug(),
                             i.getVariationBasePriceMinor(), i.getCollectionPriceOverrideMinor(),
                             i.getSelectedOptions().stream().map(o -> new CreateOrderResponse.SelectedOption(o.getOptionId(),
-                                    o.getOptionGroupName(), o.getOptionName(), o.getPriceDeltaMinor(), o.getQuantity())).toList())).toList(), order.getPaymentMethod(), order.getRefundStatus(), order.isPaymentReviewRequired());
+                                    o.getOptionGroupName(), o.getOptionName(), o.getPriceDeltaMinor(), o.getQuantity())).toList())).toList(), order.getPaymentMethod(), order.getRefundStatus(), order.isPaymentReviewRequired(), OrderFinancialSnapshot.from(order));
     }
 
     public StaffOrderResponse mapStaff(OrderJpaEntity order, boolean privateContact) {
@@ -43,7 +43,7 @@ public class OrderMapper {
                 order.getFulfilment(), publicView.notes(), publicView.version(), lines,
                 publicView.paymentMethod(), paymentStatus(order),
                 safePaidReference(order, privateContact, payment), publicView.refundStatus(),
-                publicView.paymentReviewRequired(), subtotal);
+                publicView.paymentReviewRequired(), subtotal, publicView.financialSnapshot());
     }
 
     private String safePaidReference(OrderJpaEntity order, boolean privateContact,

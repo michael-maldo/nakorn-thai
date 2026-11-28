@@ -6,4 +6,5 @@ import java.util.UUID;
 
 public interface HolidayDefinitionRepository extends JpaRepository<HolidayDefinition, UUID> {
     List<HolidayDefinition> findAllByOrderByStartDateAscNameAscIdAsc();
+    List<HolidayDefinition> findByActiveTrue();
 }

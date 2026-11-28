@@ -27,7 +27,7 @@ public class SecurityConfig {
                                 "/api/public/google-reviews").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/staff/orders/*/tracking/revoke").hasAnyRole("ADMIN", "FOH")
                         .requestMatchers(HttpMethod.GET, "/api/orders/options", "/api/orders/csrf", "/api/orders/*").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/orders").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/orders", "/api/orders/quote").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/orders/contact-verifications/options").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/orders/contact-verifications", "/api/orders/contact-verifications/*/verify").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/payments/options", "/api/order-verification/options").permitAll()

@@ -1,5 +1,6 @@
 package au.com.nakornthai.ordering.listorders;
 
+import au.com.nakornthai.ordering.infrastructure.OrderFinancialSnapshot;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -27,7 +28,8 @@ public record StaffOrderResponse(
     String paymentReference,
     String refundStatus,
     boolean paymentReviewRequired,
-    long subtotalMinor) {
+    long subtotalMinor,
+    OrderFinancialSnapshot financialSnapshot) {
 
   public record Line(
       String dishName,

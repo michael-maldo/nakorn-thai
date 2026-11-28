@@ -9,6 +9,10 @@ public class OrderExceptionHandler {
     public ResponseEntity<Map<String,String>> restaurantClosed() {
         return ResponseEntity.status(409).cacheControl(CacheControl.noStore()).body(Map.of("code","RESTAURANT_CLOSED","message","The restaurant is closed. Please order during opening hours."));
     }
+    @ExceptionHandler(au.com.nakornthai.ordering.createorder.QuotationException.class)
+    ResponseEntity<Map<String,String>> quotation(au.com.nakornthai.ordering.createorder.QuotationException e) {
+        return ResponseEntity.status(409).cacheControl(CacheControl.noStore()).body(Map.of("code", e.code(), "message", e.getMessage()));
+    }
     // Avoid default validation logging of customer details or tracking tokens.
     @ExceptionHandler({org.springframework.web.bind.MethodArgumentNotValidException.class,
             org.springframework.http.converter.HttpMessageNotReadableException.class})

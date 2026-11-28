@@ -3,6 +3,8 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.math.BigDecimal;
 import java.util.*;
 @Entity @Table(name="restaurant_order") @Getter @Setter
 public class OrderJpaEntity {
@@ -15,6 +17,13 @@ public class OrderJpaEntity {
     @Column(nullable=false, length=1000) private String notes;
     @Column(nullable=false, length=20) private String status = "NEW";
     @Column(nullable=false) private long totalMinor;
+    @Column(nullable=false) private Long baseTotalMinor;
+    private UUID holidayDefinitionId;
+    @Column(length=120) private String holidayName;
+    @Column(nullable=false, precision=5, scale=2) private BigDecimal holidaySurchargePercentage = new BigDecimal("0.00");
+    @Column(nullable=false) private long holidaySurchargeMinor;
+    private LocalDate holidayApplicableDate;
+    @PrePersist void defaultBaseTotal() { if (baseTotalMinor == null) baseTotalMinor = totalMinor; }
     @Column(nullable=false, length=3) private String currency = "AUD";
     @Column(nullable=false, length=20) private String fulfilment = "PICKUP";
     @Column(nullable=false, length=30) private String paymentMethod = "PAY_AT_RESTAURANT";

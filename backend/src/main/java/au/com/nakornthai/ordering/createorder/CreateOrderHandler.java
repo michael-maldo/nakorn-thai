@@ -5,7 +5,6 @@ import au.com.nakornthai.notification.orderconfirmation.SendOrderConfirmationHan
 import au.com.nakornthai.notification.orderconfirmation.SendOrderConfirmationCommand;
 import au.com.nakornthai.notification.domain.ContactDestination;
 import au.com.nakornthai.notification.domain.NotificationType;
-import au.com.nakornthai.menu.infrastructure.*;
 import jakarta.persistence.*;
 import au.com.nakornthai.restaurant.orderingsettings.OrderingSettingsHandler;
 import org.springframework.stereotype.Service;
@@ -29,12 +28,24 @@ public class CreateOrderHandler {
     private final Clock clock;
     private final ContactVerificationHandler verification;
     private final SendOrderConfirmationHandler notifications;
+    private final OrderPricingService pricing;
+    private EffectiveOrderPricing effectivePricing;
+    private QuotationService quotations;
+    @org.springframework.beans.factory.annotation.Autowired
+    public void configureQuotation(EffectiveOrderPricing pricing, QuotationService quotations) {
+        this.effectivePricing = pricing;
+        this.quotations = quotations;
+    }
     private au.com.nakornthai.restaurant.configuration.RuntimeConfiguration configuration;
     @org.springframework.beans.factory.annotation.Autowired public void configure(au.com.nakornthai.restaurant.configuration.RuntimeConfiguration configuration){this.configuration=configuration;}
     private boolean paypalEnabled;
     private boolean payidEnabled;
     public CreateOrderHandler(EntityManager em, OrderMapper mapper, OrderingSettingsHandler ordering, RestaurantAvailabilityService availability, Clock clock, ContactVerificationHandler verification, SendOrderConfirmationHandler notifications) {
-        this.em=em; this.mapper=mapper; this.ordering=ordering; this.availability=availability; this.clock=clock;this.verification=verification;this.notifications=notifications;
+        this(em, mapper, ordering, availability, clock, verification, notifications, new OrderPricingService(em));
+    }
+    @org.springframework.beans.factory.annotation.Autowired
+    public CreateOrderHandler(EntityManager em, OrderMapper mapper, OrderingSettingsHandler ordering, RestaurantAvailabilityService availability, Clock clock, ContactVerificationHandler verification, SendOrderConfirmationHandler notifications, OrderPricingService pricing) {
+        this.em=em; this.mapper=mapper; this.ordering=ordering; this.availability=availability; this.clock=clock;this.verification=verification;this.notifications=notifications;this.pricing=pricing;
     }
     public boolean enabled() { return ordering.status().enabled(); }
     public boolean phoneRequired(){return configuration==null||configuration.snapshot().flag("orderPhoneRequired");}
@@ -80,53 +91,42 @@ public class CreateOrderHandler {
         order.setTrackingHash(hash(request.trackingToken())); order.setRequestHash(fingerprint);
         order.setCustomerName(request.customerName().trim()); order.setPhone(phone); order.setNotes(request.notes().trim());
         order.setEmail(request.email()==null || request.email().isBlank()?null:ContactDestination.normalize("EMAIL",request.email()));
-        if (request.items().stream().anyMatch(l -> l.collectionId() == null))
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Collection is required for every new order line");
-        MenuCatalogLock.read(em);
-        // Reuse the restaurant availability instant for every collection and snapshot.
         order.setCreatedAt(checkoutAt); order.setUpdatedAt(checkoutAt);
-        var seen = new HashSet<String>();
-        var lines = request.items().stream().sorted(Comparator.comparing(CreateOrderRequest.Line::configurationKey)).toList();
-        for (var line : lines) {
-            if (!seen.add(line.configurationKey())) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Duplicate order configuration");
-            var variation = em.find(MenuItemVariationJpaEntity.class, line.variationId());
-            if (variation == null) throw new ResponseStatusException(HttpStatus.CONFLICT, "An item is no longer available");
-            var item = variation.getMenuItem();
-            var membership = em.find(MenuCollectionItemJpaEntity.class, new MenuAssociationId(line.collectionId(), item.getId()));
-            if (membership == null) throw new ResponseStatusException(HttpStatus.CONFLICT, "Dish is not in the selected collection");
-            var collection = membership.getCollection();
-            if (membership.getCollectionCategory() != null &&
-                    !membership.getCollectionCategory().getCollection().getId().equals(collection.getId()))
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "Invalid collection category placement");
-            if (!MenuCatalogRules.availability(collection, checkoutAt, restaurantSchedule).available())
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "Selected collection is currently unavailable");
-            if (!"PUBLISHED".equals(item.getStatus()) || !item.isAvailable() || !membership.effectiveCategory().isActive()
-                    || !variation.isActive() || !variation.isAvailable())
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "An item is no longer available; review your cart");
-            au.com.nakornthai.menu.domain.MenuPricing.Price price;
+        if (effectivePricing == null) {
+            // Compatibility for callers constructing this handler directly in existing unit tests.
+            var priced = pricing.price(order, request.items(), checkoutAt, restaurantSchedule);
+            order.setBaseTotalMinor(priced.totalMinor());
+            order.setTotalMinor(priced.totalMinor());
+            order.setHolidayApplicableDate(checkoutAt.atZone(restaurantSchedule.timezone()).toLocalDate());
+            order.getItems().addAll(priced.items());
+        } else {
+            EffectiveOrderPricing.Result priced;
             try {
-                price = au.com.nakornthai.menu.domain.MenuPricing.calculate(variation.getPriceMinor(), variation.isDefaultVariation(),
-                        membership.getPriceOverrideMinor(), MenuCatalogRules.groups(item), line.selectedOptions().stream().map(o ->
-                        new au.com.nakornthai.menu.domain.MenuPricing.Selection(o.optionId(), o.quantity())).toList());
-                order.setTotalMinor(Math.addExact(order.getTotalMinor(), Math.multiplyExact(price.unitPrice(), line.quantity())));
-            } catch (IllegalArgumentException | ArithmeticException invalid) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, invalid instanceof ArithmeticException ? "Order total is too large" : invalid.getMessage());
+                priced = effectivePricing.price(order, request.items(), checkoutAt, restaurantSchedule);
+            } catch (ResponseStatusException error) {
+                if (request.quotationToken() != null && error.getStatusCode().value() == 409)
+                    throw new QuotationException("QUOTATION_STALE");
+                throw error;
             }
-            if (line.expectedUnitPriceMinor() != price.unitPrice())
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "A price changed; review your cart before ordering");
-            var snapshot = new OrderItemJpaEntity(); snapshot.setOrder(order); snapshot.setVariationId(variation.getId());
-            snapshot.setSnapshotVersion((short) 1); snapshot.setCollectionId(collection.getId());
-            snapshot.setCollectionName(collection.getName()); snapshot.setCollectionSlug(collection.getSlug());
-            snapshot.setVariationBasePriceMinor(price.variationBase()); snapshot.setCollectionPriceOverrideMinor(price.appliedOverride());
-            snapshot.setDishName(item.getName()); snapshot.setVariationName(variation.getName());
-            snapshot.setQuantity(line.quantity()); snapshot.setUnitPriceMinor(price.unitPrice());
-            for (var chosen : price.options()) {
-                var option = new OrderItemOptionJpaEntity(); option.setOrderItem(snapshot); option.setOptionId(chosen.optionId());
-                option.setOptionGroupName(chosen.groupName()); option.setOptionName(chosen.optionName());
-                option.setPriceDeltaMinor(chosen.delta()); option.setQuantity(chosen.quantity()); option.setCreatedAt(checkoutAt);
-                snapshot.getSelectedOptions().add(option);
+            if (request.quotationToken() != null) {
+                switch (quotations.verify(request.quotationToken(), priced.fingerprint())) {
+                    case VALID -> { }
+                    case INVALID -> throw new QuotationException("QUOTATION_INVALID");
+                    case EXPIRED -> throw new QuotationException("QUOTATION_EXPIRED");
+                    case CHANGED -> throw new QuotationException("QUOTATION_STALE");
+                }
+            } else if (priced.financial().holidaySurchargeMinor() > 0) {
+                throw new QuotationException("QUOTATION_REQUIRED");
             }
-            order.getItems().add(snapshot);
+            var financial = priced.financial();
+            order.setBaseTotalMinor(financial.baseTotalMinor());
+            order.setHolidayDefinitionId(financial.holidayDefinitionId());
+            order.setHolidayName(financial.holidayName());
+            order.setHolidaySurchargePercentage(financial.holidaySurchargePercentage());
+            order.setHolidaySurchargeMinor(financial.holidaySurchargeMinor());
+            order.setHolidayApplicableDate(financial.holidayApplicableDate());
+            order.setTotalMinor(priced.totalMinor());
+            order.getItems().addAll(priced.items().items());
         }
         boolean verified=verification.consumeForOrder(request.phoneVerificationId(),phone,request.requestId());
         order.setPhoneVerified(verified);

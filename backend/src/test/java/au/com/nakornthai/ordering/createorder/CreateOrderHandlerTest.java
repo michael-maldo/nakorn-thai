@@ -69,6 +69,8 @@ class CreateOrderHandlerTest {
         var captured=org.mockito.ArgumentCaptor.forClass(Object.class);
         org.mockito.Mockito.verify(em,org.mockito.Mockito.times(2)).persist(captured.capture());
         var stored=(au.com.nakornthai.ordering.infrastructure.OrderJpaEntity)captured.getAllValues().getFirst();
+        assertEquals(6400L, stored.getBaseTotalMinor()); assertEquals(0, stored.getHolidaySurchargeMinor());
+        assertEquals(java.time.LocalDate.of(2026, 9, 7), stored.getHolidayApplicableDate());
         assertSame(stored.getItems().getFirst(),stored.getItems().getFirst().getSelectedOptions().getFirst().getOrderItem());
         org.mockito.Mockito.when(em.find(au.com.nakornthai.ordering.infrastructure.OrderJpaEntity.class,request.requestId())).thenReturn(stored);
         collection.setActive(false); option.setName("Changed"); assignment.getOptionPrices().put(option.getId(),999L);
