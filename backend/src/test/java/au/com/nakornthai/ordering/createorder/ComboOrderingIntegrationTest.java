@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import au.com.nakornthai.ordering.trackorder.OrderViewTokens;
 import jakarta.persistence.EntityManager;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -22,7 +23,8 @@ import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest(properties = {"ONLINE_ORDERING_ENABLED=true", "nakorn.combo-ordering.enabled=true",
         "nakorn.holiday-surcharge.enabled=true", "ORDER_PHONE_VERIFICATION_REQUIRED=false",
-        "nakorn.quotation.signing-key-base64=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="})
+        "nakorn.quotation.signing-key-base64=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+        "NAKORN_CREDENTIAL_MASTER_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="})
 @AutoConfigureMockMvc
 @Transactional
 @EnabledIfEnvironmentVariable(named = "DB_TEST_URL", matches = ".+")
@@ -35,6 +37,7 @@ class ComboOrderingIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     @Autowired ObjectMapper json;
     @Autowired EntityManager em;
+    @Autowired OrderViewTokens viewTokens;
 
     @Test void pricedMixedOrderRejectsChangedContentsAndReplaysAfterDeletion() throws Exception {
         jdbc.update("DELETE FROM restaurant_closed_date");
@@ -75,6 +78,7 @@ class ComboOrderingIntegrationTest {
         mvc.perform(get("/api/menu/combos")).andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].line.standardUnitPriceMinor").value(8160))
                 .andExpect(jsonPath("$[0].savingsPercentage").value(14.34));
+        verifyCatalogueAvailability(combo);
         verifyExpandedLimits(combo);
         UUID group = UUID.randomUUID(), option = UUID.randomUUID(), alternate = UUID.randomUUID();
         UUID optionDish = jdbc.queryForObject("SELECT menu_item_id FROM combo_meal_component WHERE id=?",
@@ -175,9 +179,64 @@ class ComboOrderingIntegrationTest {
                 .andExpect(jsonPath("$.comboLines[0].components[0].options[0].quantity").value(2));
         em.clear();
         jdbc.update("DELETE FROM combo_meal WHERE id=?", combo);
+        jdbc.update("UPDATE restaurant_opening_hours SET is_active=false");
+        mvc.perform(get("/api/orders/" + request).header("X-Order-Token", "b".repeat(64)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalMinor").value(9867))
+                .andExpect(jsonPath("$.comboLines[0].name").value("Family Dinner Combo"));
+        mvc.perform(get("/api/order-tracking").header("X-Order-View-Token", viewTokens.forEmail(request)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalMinor").value(9867))
+                .andExpect(jsonPath("$.comboLines[0].name").value("Family Dinner Combo"));
         mvc.perform(post("/api/orders").with(csrf()).contentType("application/json").content(accepted))
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.totalMinor").value(9867))
                 .andExpect(jsonPath("$.comboLines[0].name").value("Family Dinner Combo"));
+    }
+
+    private void verifyCatalogueAvailability(UUID combo) throws Exception {
+        catalogueAvailability(true);
+        jdbc.update("UPDATE restaurant_settings SET ordering_paused=true");
+        em.clear();
+        catalogueAvailability(false);
+        jdbc.update("UPDATE restaurant_settings SET ordering_paused=false");
+        em.clear();
+        jdbc.update("""
+                INSERT INTO restaurant_closed_date(id,closed_date,reason)
+                VALUES (?, (CURRENT_TIMESTAMP AT TIME ZONE (SELECT timezone FROM restaurant_settings))::date, 'Holiday test closure')
+                """, UUID.randomUUID());
+        catalogueAvailability(false);
+        jdbc.update("DELETE FROM restaurant_closed_date");
+        catalogueAvailability(true);
+
+        jdbc.update("UPDATE restaurant_opening_hours SET is_active=false");
+        em.clear();
+        catalogueAvailability(false);
+        mvc.perform(get("/api/menu/collections")).andExpect(status().isOk())
+                .andExpect(jsonPath("$").isNotEmpty());
+        String lines = """
+                [{"comboId":"%s","quantity":1}]
+                """.formatted(combo).strip();
+        mvc.perform(post("/api/orders/quote").with(csrf()).contentType("application/json")
+                        .content("{\"items\":" + lines + "}"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("RESTAURANT_CLOSED"));
+        mvc.perform(post("/api/orders").with(csrf()).contentType("application/json").content("""
+                {"requestId":"%s","trackingToken":"%s","customerName":"Test Guest","phone":"0400000000","notes":"","items":%s}
+                """.formatted(UUID.randomUUID(), "a".repeat(64), lines)))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("RESTAURANT_CLOSED"));
+
+        jdbc.update("UPDATE combo_meal SET active=false WHERE id=?", combo);
+        mvc.perform(get("/api/menu/combos")).andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+        jdbc.update("UPDATE combo_meal SET active=true WHERE id=?", combo);
+        jdbc.update("UPDATE restaurant_opening_hours SET is_active=true");
+        em.clear();
+        catalogueAvailability(true);
+    }
+
+    private void catalogueAvailability(boolean orderable) throws Exception {
+        mvc.perform(get("/api/menu/combos")).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].available").value(orderable))
+                .andExpect(jsonPath("$[0].line.name").value("Family Dinner Combo"))
+                .andExpect(jsonPath("$[0].line.components.length()").value(4))
+                .andExpect(jsonPath("$[0].line.unitPriceMinor").value(6990))
+                .andExpect(jsonPath("$[0].line.savingsMinor").value(1170));
     }
 
     private void verifyExpandedLimits(UUID template) throws Exception {

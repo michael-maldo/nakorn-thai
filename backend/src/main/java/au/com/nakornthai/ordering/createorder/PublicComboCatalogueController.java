@@ -22,8 +22,8 @@ public class PublicComboCatalogueController {
     @GetMapping("/api/menu/combos")
     @Transactional
     public ResponseEntity<List<ComboOrderPricing.Offer>> list() {
-        var offers = combos.enabled() && quotations.isConfigured() && orders.orderingStatus().enabled()
-                ? combos.offers(clock.instant(), availability.schedule())
+        var offers = combos.enabled() && quotations.isConfigured()
+                ? combos.offers(clock.instant(), availability.schedule(), orders.orderingStatus().enabled())
                 : List.<ComboOrderPricing.Offer>of();
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(offers);
     }

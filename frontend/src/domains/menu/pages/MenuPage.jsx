@@ -56,6 +56,7 @@ export default function MenuPage() {
       {!showCombos && !loading && !error && !menu && <p>No public menus are available right now. Please check back soon.</p>}
       {showCombos && <section aria-labelledby="combo-meals-heading">
         <h2 id="combo-meals-heading">Combo Meals</h2>
+        {!enabled && <p>{orderingMessage} You can still browse the menu.</p>}
         <button type="button" className="button button-outline" onClick={reload}>Refresh menu and availability</button>
         <div className="restaurant-menu-grid">{offers.map(offer => <ComboMealCard key={offer.line.comboId}
           {...{ offer, cart, dispatch }} onAdded={setAdded} />)}</div>
