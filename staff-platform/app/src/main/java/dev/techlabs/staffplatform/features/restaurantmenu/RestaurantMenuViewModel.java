@@ -25,6 +25,7 @@ public final class RestaurantMenuViewModel extends ViewModel {
   private CollectionAvailabilityDates availabilityDates;
   private JsonArray assignments=new JsonArray();
   private boolean busy,closed,needsReload,existing,assignmentsLoaded;
+  static final int COMBINATIONS_TAB = 2;
   private int tab,formRevision;
   private long generation;
   public static ViewModelProvider.Factory factory(Application application){
@@ -59,12 +60,12 @@ public final class RestaurantMenuViewModel extends ViewModel {
   private void sessionChanged(){
     if(closed||allowed())return;
     generation++;key=null;catalog=null;draft=baseline=null;availabilityDates=null;assignments=new JsonArray();imageUri=null;
-    itemId=collectionId=kind=null;section="overview";errors.clear();busy=false;formRevision++;message="Session changed. Sign in again.";publish();
+    itemId=collectionId=kind=null;section="overview";tab=0;errors.clear();busy=false;formRevision++;message="Session changed. Sign in again.";publish();
   }
   public void query(String query){if(tab==0)itemQuery=query;else collectionQuery=query;publish();}
   public void membershipQuery(String query){membershipQuery=query;publish();}
   public void status(String status){if(Arrays.asList("current","all","DRAFT","PUBLISHED","ARCHIVED").contains(status)){this.status=status;publish();}}
-  public void tab(int value){if(!dirty()&&!busy&&value>=0&&value<=1){tab=value;publish();}}
+  public void tab(int value){if(!dirty()&&!busy&&value>=0&&value<=COMBINATIONS_TAB){tab=value;publish();}}
   public void load(){
     if(closed||busy||!allowed())return;
     busy=true;message="";long ticket=++generation;publish();

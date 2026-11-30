@@ -1,7 +1,7 @@
 <resources>
-    <string name="combo_meals_title">Combo Meals</string>
-    <string name="combo_back_to_menu">Restaurant Menu</string>
-    <string name="combo_add">Add Combo Meal</string>
+    <string name="combo_meals_title">Combinations</string>
+    <string name="combo_add">Create combination</string>
+    <string name="combo_empty">No combinations yet. Select %1$s to build one from your menu.</string>
     <string name="combo_search">Search combo meals</string>
     <string name="combo_search_items">Search menu items</string>
     <string name="combo_general">General information</string>

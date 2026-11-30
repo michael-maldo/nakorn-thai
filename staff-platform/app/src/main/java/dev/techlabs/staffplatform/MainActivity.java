@@ -43,16 +43,6 @@ public class MainActivity extends AppCompatActivity {
     private dev.techlabs.staffplatform.ordering.ui.OrdersViewModel orders;
     private android.media.ToneGenerator orderTone;
 
-    public void navigateMenuManagement(String destination) {
-        if (!auth.sessions().isAdmin()
-                || !java.util.Set.of("settings.restaurantMenu", "settings.comboMeals").contains(destination)) return;
-        MainViewModel navigation = new ViewModelProvider(this).get(MainViewModel.class);
-        Fragment current = getSupportFragmentManager().findFragmentById(R.id.mainContent);
-        if (current instanceof dev.techlabs.staffplatform.navigation.UnsavedNavigationGuard
-                && ((dev.techlabs.staffplatform.navigation.UnsavedNavigationGuard) current).confirmNavigation(destination)) return;
-        navigation.selectNavigation(destination);
-    }
-
     public void navigateToOrders() {
         if (!auth.sessions().isAdmin()) return;
         MainViewModel navigation = new ViewModelProvider(this).get(MainViewModel.class);
@@ -315,11 +305,6 @@ public class MainActivity extends AppCompatActivity {
                     destination = new dev.techlabs.staffplatform.features.paypal.PayPalSettingsFragment();
                     break;
 
-                case "settings.comboMeals":
-                    if (currentFragment instanceof dev.techlabs.staffplatform.features.restaurantmenu.combos.ComboMealsFragment) return;
-                    destination = new dev.techlabs.staffplatform.features.restaurantmenu.combos.ComboMealsFragment();
-                    break;
-
                 case "settings.menu": // Retain compatibility with a previously selected placeholder ID.
                 case "settings.restaurantMenu":
                     if (currentFragment instanceof dev.techlabs.staffplatform.features.restaurantmenu.RestaurantMenuFragment) return;
@@ -440,7 +425,6 @@ public class MainActivity extends AppCompatActivity {
                 || content instanceof dev.techlabs.staffplatform.features.googlereviews.GoogleReviewsFragment
                 || content instanceof dev.techlabs.staffplatform.features.restaurantscheduling.RestaurantSchedulingFragment
                 || content instanceof dev.techlabs.staffplatform.features.restaurantmenu.RestaurantMenuFragment
-                || content instanceof dev.techlabs.staffplatform.features.restaurantmenu.combos.ComboMealsFragment
                 || content instanceof PrinterFragment);
         for (Fragment fragment : getSupportFragmentManager().getFragments()) {
             if (fragment instanceof androidx.fragment.app.DialogFragment && fragment.isVisible()

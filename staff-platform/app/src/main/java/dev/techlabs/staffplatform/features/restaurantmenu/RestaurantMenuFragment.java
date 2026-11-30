@@ -9,6 +9,8 @@ import android.widget.*;
 import android.text.*;
 import android.util.LruCache;
 import androidx.activity.OnBackPressedCallback;
+import androidx.lifecycle.Lifecycle;
+import dev.techlabs.staffplatform.features.restaurantmenu.combos.ComboMealsFragment;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
@@ -70,8 +72,9 @@ public final class RestaurantMenuFragment extends Fragment implements UnsavedNav
     });
     binding.menuTabs.addTab(binding.menuTabs.newTab().setText(R.string.menu_items));
     binding.menuTabs.addTab(binding.menuTabs.newTab().setText(R.string.menu_collections));
+    binding.menuTabs.addTab(binding.menuTabs.newTab().setText(R.string.combo_meals_title));
     binding.menuTabs.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener(){
-      public void onTabSelected(TabLayout.Tab tab){if(!rendering){if(search!=null)main.removeCallbacks(search);model.query(binding.menuSearch.getText().toString());request("tab:"+tab.getPosition(),null,null,0);render(model.current());}}
+      public void onTabSelected(TabLayout.Tab tab){if(!rendering)selectTab(tab.getPosition());}
       public void onTabUnselected(TabLayout.Tab tab){}public void onTabReselected(TabLayout.Tab tab){}
     });
     binding.menuSearch.addTextChangedListener(new TextWatcher(){
@@ -87,8 +90,6 @@ public final class RestaurantMenuFragment extends Fragment implements UnsavedNav
       }public void onNothingSelected(AdapterView<?> p){}
     });
     binding.menuCreate.setOnClickListener(v->{if(model.current().tab==0)model.openItem(null);else model.openCollection(null);});
-    binding.menuCombos.setOnClickListener(v -> ((dev.techlabs.staffplatform.MainActivity) requireActivity())
-        .navigateMenuManagement("settings.comboMeals"));
     binding.menuRefresh.setOnClickListener(v->request("reload",null,null,0));
     binding.menuMessage.setOnClickListener(v->new MaterialAlertDialogBuilder(binding.getRoot().getContext()).setMessage(model.current().message).setPositiveButton(android.R.string.ok,null).show());
     binding.menuSave.setOnClickListener(v->{saveConfirmed();focusError();});
@@ -112,13 +113,24 @@ public final class RestaurantMenuFragment extends Fragment implements UnsavedNav
     if(binding==null||s==null)return;
     if(binding.menuList.isComputingLayout()){binding.menuList.postOnAnimation(()->{if(model!=null)render(model.current());});return;}
     rendering=true;
+    boolean combinations=s.authorized&&s.tab==RestaurantMenuViewModel.COMBINATIONS_TAB;
+    binding.menuTabs.setVisibility(s.authorized?View.VISIBLE:View.GONE);
+    if(binding.menuTabs.getSelectedTabPosition()!=s.tab)binding.menuTabs.getTabAt(s.tab).select();
+    binding.menuCataloguePanel.setVisibility(combinations?View.GONE:View.VISIBLE);
+    binding.menuCombinationsPanel.setVisibility(combinations?View.VISIBLE:View.GONE);
+    showCombinations(combinations);
+    if(combinations){
+      binding.menuBreadcrumb.setText(getString(R.string.mp_breadcrumb,getString(R.string.combo_meals_title),""));
+      back.setEnabled(false);
+      rendering=false;
+      return;
+    }
     boolean editing=s.kind!=null,editable=s.authorized&&!s.busy&&!s.needsReload&&s.catalog!=null;
     binding.menuProgress.setVisibility(s.busy?View.VISIBLE:View.GONE);
     binding.menuMessage.setText(s.message);binding.menuMessage.setVisibility(s.message.isEmpty()?View.GONE:View.VISIBLE);
     binding.menuMessage.setBackgroundColor(binding.getRoot().getContext().getColor(s.message.equals("Menu saved.")?R.color.menu_success:s.needsReload||s.catalog!=null&&s.catalog.optionsError!=null?R.color.menu_warning_surface:R.color.menu_error_surface));
     binding.menuMessage.setTextColor(binding.getRoot().getContext().getColor(s.message.equals("Menu saved.")?R.color.menu_accent:R.color.menu_ink));
     binding.menuDirty.setVisibility(s.dirty?View.VISIBLE:View.GONE);
-    if(binding.menuTabs.getSelectedTabPosition()!=s.tab)binding.menuTabs.getTabAt(s.tab).select();
     String title=getString(s.tab==0?R.string.mp_items_heading:R.string.mp_collections_heading);
     if(editing){
       if(s.itemId!=null){JsonObject row=find(array(s.catalog.menu,"items"),s.itemId);title=value(row==null?s.draft:row,"name");}
@@ -318,7 +330,40 @@ public final class RestaurantMenuFragment extends Fragment implements UnsavedNav
     RestaurantMenuState s=model.current();if(s.busy){Toast.makeText(requireContext(),R.string.menu_busy,Toast.LENGTH_SHORT).show();return;}
     if(s.dirty){confirm(action,destination,path,version);return;}confirmed(action,destination,path,version);
   }
+  private void selectTab(int position){
+    RestaurantMenuState state=model.current();
+    if(!state.authorized)return;
+    if(state.tab==RestaurantMenuViewModel.COMBINATIONS_TAB){
+      ComboMealsFragment combo=combinations();
+      if(combo==null||!combo.confirmLeave(()->model.tab(position)))model.tab(position);
+    }else{
+      if(search!=null)main.removeCallbacks(search);
+      model.query(binding.menuSearch.getText().toString());
+      request("tab:"+position,null,null,0);
+    }
+    render(model.current());
+  }
+  private ComboMealsFragment combinations(){
+    return (ComboMealsFragment)getChildFragmentManager().findFragmentById(R.id.menuCombinationsPanel);
+  }
+  private void showCombinations(boolean show){
+    var manager=getChildFragmentManager();
+    if(manager.isStateSaved())return;
+    ComboMealsFragment combo=combinations();
+    if(combo==null&&show){
+      manager.beginTransaction().setReorderingAllowed(true)
+          .add(R.id.menuCombinationsPanel,new ComboMealsFragment()).commitNow();
+    }else if(combo!=null&&combo.isHidden()==show){
+      var transaction=manager.beginTransaction().setReorderingAllowed(true);
+      if(show)transaction.show(combo).setMaxLifecycle(combo,Lifecycle.State.RESUMED);
+      else transaction.hide(combo).setMaxLifecycle(combo,Lifecycle.State.STARTED);
+      transaction.commitNow();
+    }
+  }
   @Override public boolean confirmNavigation(String destination){
+    ComboMealsFragment combo=combinations();
+    if(model.current().tab==RestaurantMenuViewModel.COMBINATIONS_TAB&&combo!=null)
+      return combo.confirmNavigation(destination);
     if(model.current().busy||model.current().dirty){request("navigate",destination,null,0);return true;}return false;
   }
   private void confirm(String action,String destination,String path,long version){

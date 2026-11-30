@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/comboRoot" android:layout_width="match_parent" android:layout_height="match_parent"
-    android:orientation="vertical" android:padding="@dimen/menu_space_medium" android:background="@color/menu_canvas">
+    android:orientation="vertical" android:paddingTop="12dp" android:background="@color/menu_canvas">
     <com.google.android.material.button.MaterialButton android:id="@+id/comboBack" style="@style/Widget.Material3.Button.TextButton"
-        android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/combo_back_to_menu"/>
+        android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/combo_meals_title" android:visibility="gone"/>
     <TextView android:id="@+id/comboTitle" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:text="@string/combo_meals_title" android:textSize="28sp"
         android:textStyle="bold" android:textColor="@color/menu_ink" android:paddingBottom="8dp"/>

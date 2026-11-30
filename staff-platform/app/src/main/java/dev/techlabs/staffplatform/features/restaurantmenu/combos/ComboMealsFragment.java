@@ -21,7 +21,6 @@ import androidx.lifecycle.ViewModelProvider;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.gson.*;
-import dev.techlabs.staffplatform.MainActivity;
 import dev.techlabs.staffplatform.R;
 import dev.techlabs.staffplatform.StaffPlatformApplication;
 import dev.techlabs.staffplatform.databinding.ComboMealCardBinding;
@@ -45,6 +44,7 @@ public final class ComboMealsFragment extends Fragment implements UnsavedNavigat
     private boolean pickingImage;
     private boolean rendering;
     private Boolean wideEditor;
+    private OnBackPressedCallback backCallback;
 
     @Override public View onCreateView(@NonNull LayoutInflater inflater, ViewGroup container, Bundle state) {
         Context context = new android.view.ContextThemeWrapper(requireContext(), R.style.ThemeOverlay_MenuParity);
@@ -101,9 +101,10 @@ public final class ComboMealsFragment extends Fragment implements UnsavedNavigat
         });
         binding.comboEditorPanel.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) ->
                 responsive(right - left >= dp(690), bottom - top));
-        requireActivity().getOnBackPressedDispatcher().addCallback(getViewLifecycleOwner(), new OnBackPressedCallback(true) {
+        backCallback = new OnBackPressedCallback(false) {
             @Override public void handleOnBackPressed() { back(); }
-        });
+        };
+        requireActivity().getOnBackPressedDispatcher().addCallback(getViewLifecycleOwner(), backCallback);
         visibleText(binding.comboSearch, model.search);
         visibleText(binding.comboItemSearch, model.selectorSearch);
         model.changes().observe(getViewLifecycleOwner(), ignored -> render());
@@ -138,11 +139,13 @@ public final class ComboMealsFragment extends Fragment implements UnsavedNavigat
         show(binding.comboListPanel, allowed && list);
         show(binding.comboEditorPanel, allowed && editor);
         show(binding.comboSelectorPanel, allowed && !list && !editor);
+        show(binding.comboBack, allowed && !list);
+        backCallback.setEnabled(isResumed() && allowed && !list);
         binding.comboBack.setEnabled(!model.busy);
-        binding.comboBack.setText(list ? getString(R.string.combo_back_to_menu)
-                : editor ? getString(R.string.combo_meals_title) : model.screen == Screen.SELECTOR ? "Combo editor" : "Menu items");
+        binding.comboBack.setText(editor ? getString(R.string.combo_meals_title)
+                : model.screen == Screen.SELECTOR ? "Combo editor" : "Menu items");
         binding.comboTitle.setText(list ? getString(R.string.combo_meals_title)
-                : editor ? (model.draft.version == null ? "New Combo Meal" : "Edit Combo Meal")
+                : editor ? (model.draft.version == null ? "New combination" : "Edit combination")
                 : model.screen == Screen.SELECTOR ? "Choose menu item" : "Configure component");
         binding.comboProgress.setVisibility(model.busy ? View.VISIBLE : View.INVISIBLE);
         renderMessage(allowed);
@@ -219,7 +222,7 @@ public final class ComboMealsFragment extends Fragment implements UnsavedNavigat
         }
         if (shown == 0) text(rows, model.busy ? "Loading combo meals…"
                 : !model.hasLoaded ? "Combo meals could not be loaded. Select Reload to try again."
-                : model.rows.isEmpty() ? "No combo meals yet. Select Add Combo Meal to build one from your menu."
+                : model.rows.isEmpty() ? getString(R.string.combo_empty, getString(R.string.combo_add))
                 : "No combo meals match this search.", 16);
     }
 
@@ -435,22 +438,39 @@ public final class ComboMealsFragment extends Fragment implements UnsavedNavigat
     }
 
     @Override public boolean confirmNavigation(String destination) {
+        return confirmLeave(() -> new ViewModelProvider(requireActivity())
+                .get(dev.techlabs.staffplatform.MainViewModel.class).selectNavigation(destination));
+    }
+
+    public boolean confirmLeave(Runnable proceed) {
         if (model == null) return false;
         if (model.busy && model.draft != null) return true;
-        if (!model.dirty()) return false;
+        if (!model.dirty()) {
+            if (model.draft != null) model.discard();
+            return false;
+        }
         discardDialog(() -> {
             model.discard();
-            new ViewModelProvider(requireActivity()).get(dev.techlabs.staffplatform.MainViewModel.class)
-                    .selectNavigation(destination);
+            proceed.run();
         });
         return true;
+    }
+
+    @Override public void onResume() {
+        super.onResume();
+        render();
+    }
+
+    @Override public void onPause() {
+        backCallback.setEnabled(false);
+        super.onPause();
     }
 
     private void back() {
         if (model.busy) return;
         hideKeyboard();
         switch (model.screen) {
-            case LIST: ((MainActivity) requireActivity()).navigateMenuManagement("settings.restaurantMenu"); break;
+            case LIST: break;
             case EDITOR: leaveEditor(); break;
             case SELECTOR: model.backToEditor(); break;
             case CONFIGURATION: model.screen = Screen.SELECTOR; model.publish(); break;
