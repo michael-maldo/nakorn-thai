@@ -16,6 +16,9 @@ class MenuConfigurationHandlerTest {
     MenuConfigurationHandler handler=new MenuConfigurationHandler(em,restaurant,Clock.fixed(now,ZoneOffset.UTC));
     @BeforeEach void catalogLock() {
         Query query=mock(Query.class); when(em.createNativeQuery(anyString(),eq(Object.class))).thenReturn(query);
+        Query dependencies=mock(Query.class, RETURNS_SELF);
+        when(em.createNativeQuery(anyString(),eq(String.class))).thenReturn(dependencies);
+        when(em.createNativeQuery(anyString(),eq(UUID.class))).thenReturn(dependencies);
     }
     @Test void listIncludesDraftsAndSeparatesCatalogFromRestaurantAvailability() {
         var c=new MenuCollectionJpaEntity(); c.setName("Menu"); c.setStatus("PUBLISHED"); c.setTimezone("UTC");

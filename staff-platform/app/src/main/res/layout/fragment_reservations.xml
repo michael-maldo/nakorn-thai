@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+ android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true" android:background="?attr/colorSurfaceContainerLowest">
+ <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="20dp">
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+   <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical">
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Reservations" android:textSize="26sp" android:textStyle="bold" android:textColor="?attr/colorOnSurface"/>
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Manage guest bookings." android:textSize="14sp" android:textColor="?attr/colorOnSurfaceVariant"/>
+   </LinearLayout>
+   <com.google.android.material.button.MaterialButton android:id="@+id/resRefresh" style="@style/Widget.Material3.Button.OutlinedButton"
+    android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Refresh" android:contentDescription="Refresh bookings" app:icon="@drawable/ord_tk_refresh"/>
+  </LinearLayout>
+  <ProgressBar android:id="@+id/resProgress" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="4dp" android:indeterminate="true" android:visibility="gone"/>
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+   <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="Check table availability before confirming." android:textSize="14sp" android:textColor="?attr/colorOnSurfaceVariant"/>
+   <com.google.android.material.button.MaterialButton android:id="@+id/resInfo" style="@style/Widget.Material3.Button.TextButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Info" android:contentDescription="Booking notification information"/>
+  </LinearLayout>
+  <com.google.android.material.button.MaterialButton android:id="@+id/resDate" style="@style/Widget.Material3.Button.OutlinedButton"
+   android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Select date" app:icon="@drawable/ic_reservations"/>
+  <TextView android:id="@+id/resDateLabel" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp" android:textColor="?attr/colorOnSurfaceVariant"/>
+  <TextView android:id="@+id/resMessage" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:accessibilityLiveRegion="polite" android:textColor="?attr/colorError"/>
+  <GridLayout android:id="@+id/resMetrics" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:columnCount="3">
+   <include android:id="@+id/resMetricTotal" layout="@layout/item_tk_metric" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_columnWeight="1"/>
+   <include android:id="@+id/resMetricRequested" layout="@layout/item_tk_metric" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_columnWeight="1"/>
+   <include android:id="@+id/resMetricConfirmed" layout="@layout/item_tk_metric" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_columnWeight="1"/>
+  </GridLayout>
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="20dp" android:text="Reservations" android:textStyle="bold" android:textSize="19sp" android:textColor="?attr/colorOnSurface"/>
+  <com.google.android.material.card.MaterialCardView android:id="@+id/resEmpty" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:visibility="gone" app:cardCornerRadius="16dp" app:cardElevation="0dp" app:strokeWidth="1dp" app:strokeColor="?attr/colorOutlineVariant">
+   <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:orientation="vertical" android:padding="24dp">
+    <ImageView android:layout_width="32dp" android:layout_height="32dp" android:src="@drawable/ic_reservations" android:contentDescription="@null" app:tint="?attr/colorPrimary"/>
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="No reservations for this date" android:textStyle="bold" android:textSize="17sp"/>
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4dp" android:gravity="center" android:text="Choose another date or refresh to check for new bookings."/>
+   </LinearLayout>
+  </com.google.android.material.card.MaterialCardView>
+  <LinearLayout android:id="@+id/resRows" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"/>
+ </LinearLayout>
+</ScrollView>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/authHost" android:layout_width="match_parent" android:layout_height="match_parent">
+    <!-- Protected content is hidden by XML until authoritative session validation succeeds. -->
+    <include layout="@layout/activity_staff_shell" android:visibility="gone" />
+    <androidx.fragment.app.FragmentContainerView
+        android:id="@+id/loginContent" android:name="dev.techlabs.staffplatform.features.auth.LoginFragment"
+        android:layout_width="match_parent" android:layout_height="match_parent" />
+</FrameLayout>

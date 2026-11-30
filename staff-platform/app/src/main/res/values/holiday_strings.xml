@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="holiday_title">Holiday Definitions</string>
+  <string name="holiday_description">Define holidays and special calendar periods for the restaurant. Holiday definitions do not automatically change restaurant opening hours.</string>
+  <string name="holiday_reload">Reload holidays</string>
+  <string name="holiday_add">Add holiday</string>
+  <string name="holiday_edit">Edit holiday</string>
+  <string name="holiday_name">Holiday name</string>
+  <string name="holiday_start">Choose start date</string>
+  <string name="holiday_end">Choose end date</string>
+  <string name="holiday_start_value">Start: %1$s</string>
+  <string name="holiday_end_value">End: %1$s</string>
+  <string name="holiday_recurrence">Recurrence</string>
+  <string name="holiday_surcharge">Holiday surcharge percentage</string>
+  <string name="holiday_surcharge_invalid">Enter a percentage from 0 to 100 with at most two decimal places.</string>
+  <string name="holiday_surcharge_summary">%1$s%% surcharge</string>
+  <string name="holiday_notes">Description or notes (optional)</string>
+  <string name="holiday_empty">No holiday definitions yet. Add a holiday or special calendar period.</string>
+  <string name="holiday_validation">Enter a name and valid dates. Annual periods must be shorter than one calendar cycle.</string>
+  <string-array name="holiday_recurrences"><item>One-time</item><item>Annually recurring</item></string-array>
+</resources>

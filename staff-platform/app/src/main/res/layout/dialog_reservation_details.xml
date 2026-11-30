@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:fillViewport="true">
+ <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="20dp">
+  <TextView android:id="@+id/resDetailBooking" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="16sp" android:textColor="?attr/colorOnSurface"/>
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:text="Contact" android:textStyle="bold"/>
+  <TextView android:id="@+id/resDetailContact" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp"/>
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp" android:text="Guest notes" android:textStyle="bold"/>
+  <TextView android:id="@+id/resDetailGuestNote" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp"/>
+  <TextView android:id="@+id/resNoteLabel" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Staff note" android:textStyle="bold" android:layout_marginTop="16dp"/>
+  <com.google.android.material.textfield.TextInputLayout style="@style/Widget.Material3.TextInputLayout.OutlinedBox" android:layout_width="match_parent" android:layout_height="wrap_content">
+   <com.google.android.material.textfield.TextInputEditText android:id="@+id/resNote" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="textMultiLine|textCapSentences" android:maxLength="500" android:minHeight="48dp" android:saveEnabled="false"/>
+  </com.google.android.material.textfield.TextInputLayout>
+  <TextView android:id="@+id/resDetailReference" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:textIsSelectable="true" android:textSize="12sp" android:textColor="?attr/colorOnSurfaceVariant"/>
+  <LinearLayout android:id="@+id/resActions" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"/>
+ </LinearLayout>
+</ScrollView>

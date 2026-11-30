@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="menu_accent">#245446</color><color name="menu_ink">#24352E</color>
+  <color name="menu_muted">#526459</color><color name="menu_border">#C5D0C9</color>
+  <color name="menu_control_border">#73857A</color><color name="menu_surface">#FFFFFF</color>
+  <color name="menu_canvas">#F5F6F8</color><color name="menu_success">#E7F0EA</color>
+  <color name="menu_error_surface">#FFF0EE</color><color name="menu_error_ink">#8D2920</color>
+  <color name="menu_warning_surface">#FFF4DC</color>
+  <dimen name="menu_space_small">8dp</dimen><dimen name="menu_space_medium">16dp</dimen>
+  <dimen name="menu_space_large">24dp</dimen><dimen name="menu_form_breakpoint">640dp</dimen>
+  <dimen name="menu_table_breakpoint">760dp</dimen>
+  <style name="ThemeOverlay.MenuParity" parent="ThemeOverlay.Material3">
+    <item name="colorPrimary">@color/menu_accent</item><item name="colorOnPrimary">#FFFFFF</item>
+    <item name="colorSurface">@color/menu_surface</item><item name="colorOnSurface">@color/menu_ink</item>
+    <item name="colorOutline">@color/menu_control_border</item><item name="colorError">@color/menu_error_ink</item>
+    <item name="android:fontFamily">sans</item><item name="android:textColorPrimary">@color/menu_ink</item>
+    <item name="android:textColorSecondary">@color/menu_muted</item>
+    <item name="textInputStyle">@style/Widget.MenuParity.Input</item>
+    <item name="materialButtonStyle">@style/Widget.MenuParity.Button</item>
+    <item name="sliderStyle">@style/Widget.MenuParity.ImageSlider</item>
+  </style>
+  <!-- Keep the Zoom appearance for discrete sliders without changing their steps. -->
+  <style name="Widget.MenuParity.ImageSlider" parent="Widget.Material3.Slider">
+    <item name="tickVisible">false</item>
+  </style>
+  <style name="Widget.MenuParity.Input" parent="Widget.Material3.TextInputLayout.OutlinedBox">
+    <item name="boxCornerRadiusTopStart">6dp</item><item name="boxCornerRadiusTopEnd">6dp</item>
+    <item name="boxCornerRadiusBottomStart">6dp</item><item name="boxCornerRadiusBottomEnd">6dp</item>
+    <item name="boxStrokeColor">@color/menu_control_border</item>
+  </style>
+  <style name="Widget.MenuParity.Button" parent="Widget.Material3.Button.OutlinedButton">
+    <item name="cornerRadius">6dp</item><item name="android:minHeight">48dp</item>
+    <item name="android:textSize">14sp</item><item name="android:textAllCaps">false</item>
+    <item name="android:insetTop">4dp</item><item name="android:insetBottom">4dp</item>
+  </style>
+  <style name="Widget.MenuParity.Primary" parent="Widget.Material3.Button">
+    <item name="cornerRadius">6dp</item><item name="android:minHeight">48dp</item>
+    <item name="android:textSize">14sp</item><item name="android:textAllCaps">false</item>
+    <item name="android:insetTop">4dp</item><item name="android:insetBottom">4dp</item>
+  </style>
+  <string name="mp_kicker">MENU MANAGEMENT</string><string name="mp_items_heading">Menu items</string>
+  <string name="mp_collections_heading">Menu collections</string><string name="mp_overview">Overview</string>
+  <string name="mp_pricing">Pricing / variations</string><string name="mp_options">Options &amp; extras</string>
+  <string name="mp_images">Images</string><string name="mp_categories">Categories</string>
+  <string name="mp_availability">Availability</string><string name="mp_item_overview">Item overview</string>
+  <string name="mp_collection_overview">Collection overview</string><string name="mp_pricing_heading">Pricing &amp; variations</string>
+  <string name="mp_membership_heading">Collection membership</string>
+  <string name="mp_canonical_hint">The canonical item is shared by all its collections.</string>
+  <string name="mp_slug_hint">Unique lowercase words separated by hyphens.</string>
+  <string name="mp_order_hint">Lower numbers appear first.</string>
+  <string name="mp_create_hint">Create the item first, then configure reusable options and item-specific prices. You can also add base pricing, collections and an image.</string>
+  <string name="mp_create_save">Create item &amp; configure options</string><string name="mp_cancel">Cancel changes</string>
+  <string name="mp_pricing_hint">Prices are in AUD. Each existing variation has its own price; collection overrides remain separate.</string>
+  <string name="mp_membership_hint">Choose where this item belongs. Existing collection-specific category and price settings are preserved when membership stays selected.</string>
+  <string name="mp_active">Active</string><string name="mp_inactive">Inactive</string>
+  <string name="mp_item_column">Item</string><string name="mp_category_column">Category</string>
+  <string name="mp_price_column">Price / variations</string><string name="mp_status_column">Status</string>
+  <string name="mp_available_column">Available now</string><string name="mp_timing_column">Timing</string>
+  <string name="mp_order_column">Order</string><string name="mp_collection_column">Collection</string>
+  <string name="mp_search_items">Search items</string><string name="mp_search_collections">Search collections</string>
+  <string name="mp_no_items">No menu items yet</string><string name="mp_no_matching_items">No matching items</string>
+  <string name="mp_empty_items_hint">Try a different search or status filter, or create an item to start building the menu.</string>
+  <string name="mp_no_collections">No collections yet</string><string name="mp_empty_collections_hint">Create a collection, then add existing menu items.</string>
+  <string name="mp_reload_options">Reload options</string><string name="mp_reuse_group">Reuse existing group</string>
+  <string name="mp_edit_prices">Edit item prices &amp; rules</string><string name="mp_edit_choices">Edit shared choices</string>
+  <string name="mp_remove_group">Remove from item</string><string name="mp_no_options">No options assigned</string>
+  <string name="mp_no_options_hint">Create a group here or reuse one from another item. Set prices separately for this dish.</string>
+  <string name="mp_required">Required — at least one</string><string name="mp_optional">Optional — can skip</string>
+  <string name="mp_selection_requirement">Selection requirement</string><string name="mp_not_enabled">Not enabled on this item</string>
+  <string name="mp_shared_warning">Editing a shared choice changes its name and availability everywhere it is used. Item prices are not changed. A new choice must be priced separately on each item.</string>
+  <string name="mp_save_options">Save item options</string><string name="mp_create_group_save">Create group &amp; assign to item</string>
+  <string name="mp_save_membership">Save membership</string><string name="mp_save_placement">Save placement</string>
+  <string name="mp_save_schedule">Save schedule</string><string name="mp_save_overview">Save overview</string>
+  <string name="mp_save_availability">Save availability</string><string name="mp_save_photo">Save photo and focus</string>
+  <string name="mp_save_choice">Save shared choice</string><string name="mp_choose_group">Reusable group</string>
+  <string name="mp_choose_choice">Shared choice</string><string name="mp_find_item">Find an item</string>
+  <string name="mp_collection_items_hint">Manage placement and pricing for this collection without changing the shared menu item.</string>
+  <string name="mp_category_hint">Choose existing categories and their order within this collection.</string>
+  <string name="mp_reassign_hint">Reassign these items before removing the placement.</string>
+  <string name="mp_assigned_items">Assigned items</string><string name="mp_use_item_price">Use item price</string>
+  <string name="mp_effective_availability">Effective availability now</string>
+  <string name="mp_broad_window">Collection availability dates</string>
+  <string name="mp_broad_hint">Choose when this collection can be offered to customers. Leave both dates unset for no date restrictions. Other availability rules still apply.</string>
+  <string name="mp_set_start">Set a start date</string><string name="mp_set_end">Set an end date</string>
+  <string name="mp_start">Start</string><string name="mp_end">End</string>
+  <string name="mp_date_zone">Restaurant timezone: %1$s</string><string name="mp_date_zone_unknown">Unavailable — reload settings</string>
+  <string name="mp_date_semantics">Start is inclusive; end is exclusive. Time pickers change hours and minutes; saved seconds and fractional seconds are retained.</string>
+  <string name="mp_date_button">%1$s date: %2$s</string><string name="mp_time_button">%1$s time: %2$s</string>
+  <string name="mp_choose_date">Choose date</string><string name="mp_choose_time">Choose time</string>
+  <string name="mp_first_occurrence">First occurrence (UTC%1$s)</string><string name="mp_second_occurrence">Second occurrence (UTC%1$s)</string>
+  <string name="mp_date_unresolved">Resolve the availability date errors before saving.</string>
+  <string name="mp_date_unrestricted">No date restrictions. Other availability rules still apply.</string>
+  <string name="mp_date_unset">Unrestricted</string>
+  <string name="mp_date_period">From (inclusive): %1$s\nUntil (exclusive): %2$s</string>
+  <string name="mp_cutoff">Daily cutoff</string><string name="mp_cutoff_hint">Restaurant local time: %1$s. Blank means no cutoff. Restaurant opening hours and closed dates also apply.</string>
+  <string name="mp_collection_schedule_zone">Collection schedule timezone (IANA)</string>
+  <string name="mp_collection_zone_hint">This timezone applies only to collection schedule rules, not restaurant time or the daily cutoff.</string>
+  <string name="mp_no_schedules">No collection schedule restrictions</string>
+  <string name="mp_no_schedules_hint">No rules means unrestricted by collection scheduling. If rules exist but none are active, the collection is unavailable.</string>
+  <string name="mp_no_members">This collection has no items</string><string name="mp_no_placements">No collection category placements</string>
+  <string name="mp_no_placements_hint">Items currently use their canonical categories. Add a placement to arrange them differently here.</string>
+  <string name="mp_next_day">Ends the following day</string><string name="mp_all_day">All day</string>
+  <string name="mp_photo_controls">Position, zoom and rotation</string><string name="mp_move_left">← Move left</string>
+  <string name="mp_move_right">Move right →</string><string name="mp_move_up">↑ Move up</string><string name="mp_move_down">Move down ↓</string>
+  <string name="mp_zoom_out">− Zoom out</string><string name="mp_zoom_in">+ Zoom in</string>
+  <string name="mp_rotate_left">↶ Rotate left 90°</string><string name="mp_rotate_right">↷ Rotate right 90°</string>
+  <string name="mp_reset_photo">Reset position, zoom and rotation</string>
+  <string name="mp_photo_hint">Rotation uses the full photo. Zoom in if the edges enter the frame. Photo changes save separately from item details.</string>
+  <string name="mp_confirm_remove">Confirm removal</string><string name="mp_keep">Keep it</string>
+  <string name="mp_archive_hint">Hide this item from the public menu. Its data and historical orders remain intact. Restore it by changing its status.</string>
+  <string name="mp_no_cutoff">No daily cutoff</string><plurals name="mp_rules_count"><item quantity="one">%1$d schedule rule</item><item quantity="other">%1$d schedule rules</item></plurals>
+  <string name="mp_breadcrumb">Menu / %1$s%2$s</string><string name="mp_back">← %1$s</string>
+  <string name="mp_empty">%1$s\n%2$s</string><string name="mp_slider_value">%1$s: %2$s</string>
+</resources>
+

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+ android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+ <LinearLayout android:id="@+id/paypalStatusBlock" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+  <TextView android:id="@+id/paypalStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:textIsSelectable="false"/>
+ </LinearLayout>
+ <LinearLayout android:id="@+id/paypalEnvironmentBlock" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+  <Spinner android:id="@+id/paypalEnvironment" android:layout_width="match_parent" android:layout_height="48dp"
+   android:entries="@array/pp_environments" android:contentDescription="@string/pp_subtitle" android:saveEnabled="false"/>
+  <TextView android:id="@+id/paypalEnvironmentSource" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+ </LinearLayout>
+ <LinearLayout android:id="@+id/paypalCredentialsBlock" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+  <com.google.android.material.textfield.TextInputLayout android:id="@+id/paypalIdInput" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/pp_client_id">
+   <com.google.android.material.textfield.TextInputEditText android:id="@+id/paypalClientId" android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:minHeight="56dp" android:maxLength="500" android:singleLine="true" android:inputType="textVisiblePassword"
+    android:saveEnabled="false" android:importantForAutofill="no" android:imeOptions="actionNext"/>
+  </com.google.android.material.textfield.TextInputLayout>
+  <TextView android:id="@+id/paypalIdSource" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+  <TextView android:id="@+id/paypalSecretStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="12dp"/>
+  <TextView android:id="@+id/paypalEncryptionNotice" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/pp_master_key_missing"/>
+  <com.google.android.material.button.MaterialButton android:id="@+id/paypalReplace" android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="48dp" android:text="@string/pp_replace"/>
+  <com.google.android.material.textfield.TextInputLayout android:id="@+id/paypalSecretInput" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/pp_secret">
+   <com.google.android.material.textfield.TextInputEditText android:id="@+id/paypalSecret" android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:minHeight="56dp" android:maxLength="4096" android:singleLine="true" android:inputType="textPassword"
+    android:saveEnabled="false" android:freezesText="false" android:importantForAutofill="noExcludeDescendants"
+    android:importantForAccessibility="no" android:imeOptions="actionDone" android:longClickable="false"/>
+  </com.google.android.material.textfield.TextInputLayout>
+  <com.google.android.material.checkbox.MaterialCheckBox android:id="@+id/paypalClear" android:layout_width="match_parent" android:layout_height="wrap_content"
+   android:minHeight="48dp" android:text="@string/pp_clear" android:saveEnabled="false"/>
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/pp_secret_help"/>
+ </LinearLayout>
+ <LinearLayout android:id="@+id/paypalCheckoutBlock" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/pp_return_url" android:textStyle="bold"/>
+  <TextView android:id="@+id/paypalReturnUrl" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+  <TextView android:id="@+id/paypalCheckout" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="8dp"/>
+ </LinearLayout>
+ <LinearLayout android:id="@+id/paypalDiagnosticsBlock" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/pp_diagnostics_help"/>
+  <com.google.android.material.button.MaterialButton android:id="@+id/paypalTest" android:layout_width="wrap_content" android:layout_height="wrap_content"
+   android:minHeight="48dp" android:text="@string/pp_test"/>
+ </LinearLayout>
+</LinearLayout>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="printer_title">Printer</string>
+    <string name="printer_guidance">Profiles are stored on this device. Saving a profile does not verify connectivity or printer compatibility.</string>
+    <string name="printer_docket_layout">Kitchen docket layout (Kitchen only is the default)</string>
+    <string-array name="printer_docket_formats">
+        <item>Kitchen only (default)</item>
+        <item>Detailed online order</item>
+    </string-array>
+</resources>

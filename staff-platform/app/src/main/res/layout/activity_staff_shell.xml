@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+staffShell — vertical LinearLayout
+├── topBar — 56dp tall
+│   ├── menuToggleButton
+│   └── appTitle
+└── horizontal content area — remaining height
+    ├── sidebar — initially 220dp wide
+    │   └── navigationContainer — initially empty
+    └── mainContent — FragmentContainerView
+-->
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/staffShell"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <!-- TOP BAR -->
+    <LinearLayout
+        android:id="@+id/topBar"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingHorizontal="16dp"
+        android:background="#263238">
+
+        <ImageButton
+            android:id="@+id/menuToggleButton"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:src="@drawable/ic_menu"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Toggle navigation menu"
+            android:scaleType="centerInside"
+            android:padding="12dp" />
+
+        <TextView
+            android:id="@+id/appTitle"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:text="StaffPlatform"
+            android:textColor="#FFFFFF"
+            android:textSize="20sp"
+            android:layout_marginStart="16dp" />
+        <Button android:id="@+id/orderAlerts" android:layout_width="wrap_content"
+            android:layout_height="48dp" android:text="@string/ord_dashboard_alert_title"
+            android:contentDescription="@string/ord_dashboard_alert_title" />
+        <Button android:id="@+id/logoutButton" android:layout_width="wrap_content"
+            android:layout_height="48dp" android:text="@string/auth_logout" />
+
+    </LinearLayout>
+
+    <LinearLayout android:id="@+id/orderAlertBar" android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:orientation="horizontal"
+        android:gravity="center_vertical" android:paddingHorizontal="12dp"
+        android:background="@color/ord_dashboard_pending" android:visibility="gone">
+        <TextView android:id="@+id/orderAlertText" style="@style/ord_DashboardText"
+            android:layout_width="0dp" android:layout_weight="1"
+            android:accessibilityLiveRegion="polite" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/orderAcknowledge"
+            style="@style/ord_DashboardOutline" android:text="@string/ord_label_acknowledge_alert" />
+    </LinearLayout>
+    <TextView android:id="@+id/orderConnection" style="@style/ord_DashboardMuted"
+        android:textSize="12sp" android:paddingHorizontal="12dp" android:paddingVertical="6dp" />
+
+    <!-- SIDEBAR + MAIN CONTENT -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="horizontal">
+
+        <!-- SIDEBAR -->
+        <LinearLayout
+            android:id="@+id/sidebar"
+            android:layout_width="220dp"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:padding="12dp"
+            android:background="#ECEFF1">
+
+            <!--
+             exists immediately, but its navigation rows will be created by Java
+            -->
+            <ScrollView
+                android:id="@+id/navigationScroll"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:fillViewport="true">
+
+                <LinearLayout
+                    android:id="@+id/navigationContainer"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+
+            </ScrollView>
+
+        </LinearLayout>
+
+        <!-- MAIN CONTENT -->
+        <!--
+        reserves space for content.
+        It does not name an initial Fragment, so XML alone does not create Dashboard
+        -->
+        <androidx.fragment.app.FragmentContainerView
+            android:id="@+id/mainContent"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1" />
+
+    </LinearLayout>
+
+</LinearLayout>

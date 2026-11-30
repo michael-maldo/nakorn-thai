@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/comboRoot" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="@dimen/menu_space_medium" android:background="@color/menu_canvas">
+    <com.google.android.material.button.MaterialButton android:id="@+id/comboBack" style="@style/Widget.Material3.Button.TextButton"
+        android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/combo_back_to_menu"/>
+    <TextView android:id="@+id/comboTitle" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="@string/combo_meals_title" android:textSize="28sp"
+        android:textStyle="bold" android:textColor="@color/menu_ink" android:paddingBottom="8dp"/>
+    <ProgressBar android:id="@+id/comboProgress" style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent" android:layout_height="4dp" android:indeterminate="true" android:visibility="invisible"/>
+    <TextView android:id="@+id/comboMessage" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:accessibilityLiveRegion="polite" android:background="@color/menu_warning_surface" android:textColor="@color/menu_ink"
+        android:padding="10dp" android:visibility="gone"/>
+
+    <LinearLayout android:id="@+id/comboListPanel" android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:orientation="vertical">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+            <com.google.android.material.button.MaterialButton android:id="@+id/comboAdd" style="@style/Widget.MenuParity.Primary"
+                android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/combo_add"/>
+            <com.google.android.material.textfield.TextInputLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:hint="@string/combo_search">
+                <com.google.android.material.textfield.TextInputEditText android:id="@+id/comboSearch" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:saveEnabled="false" android:singleLine="true" android:inputType="text"/>
+            </com.google.android.material.textfield.TextInputLayout>
+            <Spinner android:id="@+id/comboFilter" android:layout_width="match_parent" android:layout_height="48dp"
+                android:contentDescription="@string/mp_status_column" android:saveEnabled="false"/>
+        </LinearLayout>
+        <androidx.core.widget.NestedScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+            <LinearLayout android:id="@+id/comboRows" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"/>
+        </androidx.core.widget.NestedScrollView>
+    </LinearLayout>
+
+    <FrameLayout android:id="@+id/comboEditorPanel" android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:visibility="gone">
+      <androidx.core.widget.NestedScrollView android:id="@+id/comboEditorScroll" android:layout_width="match_parent"
+          android:layout_height="match_parent" android:fillViewport="true" android:saveEnabled="false">
+        <LinearLayout android:id="@+id/comboEditorColumns" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+            <androidx.core.widget.NestedScrollView android:id="@+id/comboContentRail"
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:saveEnabled="false">
+            <LinearLayout android:id="@+id/comboContentColumn" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"
+                    android:background="@drawable/menu_parity_surface" android:padding="16dp" android:layout_marginBottom="12dp">
+                    <TextView android:id="@+id/comboHeadingGeneral" style="@style/ComboSectionHeading" android:text="@string/combo_general"/>
+                    <com.google.android.material.textfield.TextInputLayout android:id="@+id/comboNameWrap" android:layout_width="match_parent"
+                        android:layout_height="wrap_content" android:hint="@string/combo_name">
+                        <com.google.android.material.textfield.TextInputEditText android:id="@+id/comboName" android:layout_width="match_parent"
+                            android:layout_height="wrap_content" android:inputType="textCapSentences" android:maxLength="120" android:saveEnabled="false"/>
+                    </com.google.android.material.textfield.TextInputLayout>
+                    <com.google.android.material.textfield.TextInputLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:hint="@string/combo_description">
+                        <com.google.android.material.textfield.TextInputEditText android:id="@+id/comboDescription" android:layout_width="match_parent"
+                            android:layout_height="wrap_content" android:minLines="2" android:maxLength="1000" android:inputType="textMultiLine" android:saveEnabled="false"/>
+                    </com.google.android.material.textfield.TextInputLayout>
+                    <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/comboActive" android:layout_width="match_parent"
+                        android:layout_height="wrap_content" android:minHeight="48dp" android:text="@string/combo_active" android:saveEnabled="false"/>
+                    <com.google.android.material.textfield.TextInputLayout android:id="@+id/comboOrderWrap" android:layout_width="match_parent"
+                        android:layout_height="wrap_content" android:hint="@string/combo_display_order">
+                        <com.google.android.material.textfield.TextInputEditText android:id="@+id/comboOrder" android:layout_width="match_parent"
+                            android:layout_height="wrap_content" android:maxLength="4" android:inputType="number" android:saveEnabled="false"/>
+                    </com.google.android.material.textfield.TextInputLayout>
+                    <ImageView android:id="@+id/comboImage" android:layout_width="104dp" android:layout_height="72dp"
+                        android:scaleType="centerCrop" android:importantForAccessibility="no" android:visibility="gone"/>
+                    <com.google.android.material.button.MaterialButton android:id="@+id/comboChooseImage" style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/combo_select_image"/>
+                </LinearLayout>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"
+                    android:background="@drawable/menu_parity_surface" android:padding="16dp" android:layout_marginBottom="12dp">
+                    <TextView android:id="@+id/comboHeadingComponents" style="@style/ComboSectionHeading" android:text="@string/combo_components"/>
+                    <LinearLayout android:id="@+id/comboLines" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"/>
+                    <com.google.android.material.button.MaterialButton android:id="@+id/comboAddItem" style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/combo_add_item"/>
+                </LinearLayout>
+            </LinearLayout>
+            </androidx.core.widget.NestedScrollView>
+            <androidx.core.widget.NestedScrollView android:id="@+id/comboPricingRail"
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:saveEnabled="false">
+            <LinearLayout android:id="@+id/comboPricingColumn" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" android:background="@drawable/menu_parity_surface" android:padding="16dp">
+                <TextView android:id="@+id/comboHeadingPricing" style="@style/ComboSectionHeading" android:text="@string/combo_pricing"/>
+                <TextView android:id="@+id/comboPricingSource" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/menu_muted"/>
+                <TextView android:id="@+id/comboStandard" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:textSize="16sp" android:textColor="@color/menu_ink" android:paddingVertical="10dp"/>
+                <com.google.android.material.checkbox.MaterialCheckBox android:id="@+id/comboOverride" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:minHeight="48dp" android:saveEnabled="false" android:text="@string/combo_override"/>
+                <com.google.android.material.textfield.TextInputLayout android:id="@+id/comboPriceWrap" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:hint="@string/combo_special_price">
+                    <com.google.android.material.textfield.TextInputEditText android:id="@+id/comboPrice" android:layout_width="match_parent"
+                        android:layout_height="wrap_content" android:inputType="numberDecimal" android:saveEnabled="false"/>
+                </com.google.android.material.textfield.TextInputLayout>
+                <TextView android:id="@+id/comboSavings" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:textColor="@color/menu_accent" android:paddingVertical="10dp"/>
+                <TextView android:id="@+id/comboWarning" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:accessibilityLiveRegion="polite" android:background="@color/menu_warning_surface" android:padding="8dp"/>
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="12dp"
+                    android:text="@string/combo_final" android:textColor="@color/menu_muted" android:textStyle="bold"/>
+                <TextView android:id="@+id/comboEffective" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:textSize="30sp" android:textStyle="bold" android:textColor="@color/menu_ink" android:paddingBottom="10dp"/>
+                <com.google.android.material.button.MaterialButton android:id="@+id/comboCheck" style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/combo_check_prices"/>
+                <com.google.android.material.button.MaterialButton android:id="@+id/comboSave" style="@style/Widget.MenuParity.Primary"
+                    android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/combo_save"/>
+                <com.google.android.material.button.MaterialButton android:id="@+id/comboCancel" style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@android:string/cancel"/>
+                <com.google.android.material.button.MaterialButton android:id="@+id/comboDelete" style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/combo_delete" android:visibility="gone"/>
+            </LinearLayout>
+            </androidx.core.widget.NestedScrollView>
+        </LinearLayout>
+      </androidx.core.widget.NestedScrollView>
+    </FrameLayout>
+
+    <LinearLayout android:id="@+id/comboSelectorPanel" android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:orientation="vertical" android:visibility="gone">
+        <LinearLayout android:id="@+id/comboSelectorControls" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+            <com.google.android.material.textfield.TextInputLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:hint="@string/combo_search_items">
+                <com.google.android.material.textfield.TextInputEditText android:id="@+id/comboItemSearch" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:inputType="text" android:singleLine="true" android:saveEnabled="false"/>
+            </com.google.android.material.textfield.TextInputLayout>
+            <Spinner android:id="@+id/comboCollection" android:layout_width="match_parent" android:layout_height="48dp" android:saveEnabled="false"
+                android:contentDescription="@string/menu_collections"/>
+        </LinearLayout>
+        <androidx.core.widget.NestedScrollView android:id="@+id/comboSelectorScroll" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+            <LinearLayout android:id="@+id/comboChoices" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"/>
+        </androidx.core.widget.NestedScrollView>
+    </LinearLayout>
+</LinearLayout>

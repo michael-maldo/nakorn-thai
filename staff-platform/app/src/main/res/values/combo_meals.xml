@@ -1,0 +1,31 @@
+<resources>
+    <string name="combo_meals_title">Combo Meals</string>
+    <string name="combo_back_to_menu">Restaurant Menu</string>
+    <string name="combo_add">Add Combo Meal</string>
+    <string name="combo_search">Search combo meals</string>
+    <string name="combo_search_items">Search menu items</string>
+    <string name="combo_general">General information</string>
+    <string name="combo_components">Combo components</string>
+    <string name="combo_pricing">Pricing</string>
+    <string name="combo_special_price">Special combo price (AUD)</string>
+    <string name="combo_final">Effective selling price</string>
+    <string name="combo_select_image">Choose existing menu image</string>
+    <string name="combo_standard">Standard combined price</string>
+    <string name="combo_name">Combo name</string>
+    <string name="combo_description">Description</string>
+    <string name="combo_display_order">Display order</string>
+    <string name="combo_active">Active</string>
+    <string name="combo_add_item">Add Item</string>
+    <string name="combo_check_prices">Check current prices</string>
+    <string name="combo_save">Save Combo Meal</string>
+    <string name="combo_override">Override standard combined price</string>
+    <string name="combo_delete">Delete combo</string>
+    <style name="ComboSectionHeading">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textColor">@color/menu_ink</item>
+        <item name="android:textSize">20sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:paddingBottom">12dp</item>
+    </style>
+</resources>

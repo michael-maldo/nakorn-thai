@@ -1,0 +1,4 @@
+<resources>
+    <dimen name="gr_page_padding">24dp</dimen>
+    <dimen name="gr_card_padding">20dp</dimen>
+</resources>

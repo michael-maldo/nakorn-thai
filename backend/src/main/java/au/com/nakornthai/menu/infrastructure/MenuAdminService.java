@@ -122,7 +122,10 @@ public class MenuAdminService {
         if (selected.size() != request.collectionIds().size())
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown collection");
         var existing = memberships.findAll().stream().filter(m -> m.getMenuItem().getId().equals(item.getId())).toList();
-        existing.stream().filter(m -> !request.collectionIds().contains(m.getCollection().getId())).forEach(memberships::delete);
+        existing.stream().filter(m -> !request.collectionIds().contains(m.getCollection().getId())).forEach(m -> {
+            ComboMenuDependencies.membership(entityManager, m.getCollection().getId(), item.getId());
+            memberships.delete(m);
+        });
         for (var collection : selected) {
             var membership = existing.stream().filter(m -> m.getCollection().getId().equals(collection.getId())).findFirst().orElseGet(() -> {
                 var link = new MenuCollectionItemJpaEntity();

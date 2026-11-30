@@ -1,0 +1,39 @@
+# Orders migration parity baseline
+
+## Source and destination
+
+The source is `nakorn-thai/android-staff`; the existing StaffPlatform `features/orders/OrdersFragment.java` and `fragment_orders.xml` are placeholders. The existing StaffPlatform Orders navigation ID is `orders`.
+
+Source areas inspected: `ordering/data/{OrderRepository,ApiOrderRepository}`, `ordering/model/{Order,OrderDraft,OrderAction}`, `ordering/monitoring/{BoardState,OrderMonitor,NewOrderTracker}`, `ordering/ui/{OrdersFragment,OrdersViewModel,OrderAdapter,OrderPresentation,OrderDetailDialog,OrderActionDialog,OrderAlertsDialog,RetainedDraftsDialog}`, `app/{AppGraph,MainActivity}`, `shared/network/StaffApi`, `printing/{KitchenDocketService,KitchenDocketPrinter}`, and `printing/formatting/{OrderDocketFormatter,OnlineOrderDocketFormatter}`. Source layouts include `fragment_orders.xml`, `view_order_column.xml`, `item_order.xml`, `dialog_order.xml`, and `dialog_order_action.xml`; source strings/colors/dimensions and dashboard helpers provide visual styling. Source tests include OrderWorkflowTest, OrderActionWorkflowTest, OrderMonitorTest, OrdersViewModelTest, OnlineOrderDocketTest, and OrderDialogLayoutTest.
+
+## Contracts and behavior
+
+- ADMIN's queue: `GET /api/staff/foh/orders?history=false`; BOH source queue: `GET /api/staff/kitchen/orders`; detail: `GET /api/staff/orders/{id}`.
+- `GET /api/staff/orders/csrf`, then `PATCH /api/staff/orders/{id}/status` with version and command; payment actions `POST /api/staff/payments/{id}/payid-confirm` and `POST /api/staff/payments/{id}/check`. StaffPlatform currently exposes only ADMIN sessions; backend authorization remains in force.
+- Source active columns are NEW (Pending), ACCEPTED, PREPARING and READY. Supported normal transitions are NEW→ACCEPTED→PREPARING→READY→COMPLETED; ADMIN can cancel active orders. Acceptance requires pickup minutes 5–180, cancellation requires a reason, and completion requires payment/handover acknowledgement. Payment review can block acceptance/completion; PayID/PayPal actions have separate contracts. Conflicts and uncertain mutations block further writes until a successful refresh.
+- Source monitor has one scheduler and runs only while the Activity is foregrounded. Poll interval is 15 seconds, backing off on failures to at most 60 seconds. First successful snapshot is a silent alert baseline; newly observed NEW IDs increment an unacknowledged count and one 600 ms `ToneGenerator.TONE_PROP_BEEP2` tone is played per alert sequence. Acknowledgement clears alert count and does not accept orders. There is no foreground service or notification permission in this source. Background/locked/terminated alert delivery is not guaranteed.
+- Successful ACCEPTED transition requests one automatic kitchen docket per order per ViewModel lifetime; manual reprint applies to ACCEPTED/PREPARING/READY. Printing requires exactly one enabled Kitchen assignment, LAN/TCP and compatibility-confirmed ESC/POS. `KITCHEN` and `DETAILED_ONLINE` formats use the source formatters and profile. No automatic retry occurs after an uncertain send; output is not device-confirmed.
+- StaffPlatform's printer profiles are based on the same schema, but operations are guarded by `PrinterAccess` session leases and authorized connections. Any integration must preserve those checks, close connections on revocation, and recheck immediately before send. Source's separate identity implementation and retry behavior must not replace StaffPlatform's session incarnation and no-replay safeguards.
+
+## Destination mapping and current status
+
+The existing `orders` destination now opens `ordering/ui/OrdersFragment`. Source models, queue monitor, draft/action handling, cards, detail and action dialogs, board layouts, dashboard helpers, and docket formatters are ported under StaffPlatform's namespace. Source XML styles, strings, colors, and drawables are isolated under `ord_` names. The destination retains its existing shell; the source shell's monitoring status, alerts, acknowledgement and View Orders action are adapted to it, so the surrounding shell is not a pixel-identical copy.
+
+`OrdersGraph` owns one process-level monitor. `MainActivity` starts and stops it with foreground lifecycle callbacks; the Activity-scoped `OrdersViewModel` supplies board and shell state. A newly detected pending order produces the source's 600 ms tone and a visible acknowledgement control. The first snapshot is silent. Acknowledgement does not accept an order. The monitor stops scheduling while backgrounded, so alerts are not guaranteed while backgrounded, locked or terminated. Rotation preserves the process monitor and ViewModel. Protected order dialogs are dismissed on session changes and order/customer screens are protected from screenshots.
+
+`OrderSession` maps the existing verified ADMIN session incarnation to the source principal generation. `ApiOrderRepository` uses the existing authenticated transport, CSRF handling and session checks; no write is automatically replayed after an uncertain response. Conflict or ambiguous outcomes block further mutations until a successful queue reload. FOH and BOH source roles are not exposed by StaffPlatform's ADMIN-only shell.
+
+`KitchenDocketService` uses the existing profile repository, authorization leases and connection manager. Successful acceptance requests a single docket per order per ViewModel lifetime; eligible orders can be explicitly reprinted. The imported ESC/POS formatters are retained. Authorization is checked before opening and immediately before sending; failures after sending starts have an uncertain outcome and are not automatically retried. Exactly-once physical output is not guaranteed.
+
+## Verification and limitations
+
+- `:app:assembleDebug`, `:app:testDebugUnitTest`, and `:app:lintDebug` passed.
+- Source workflow and docket-format tests passed. Fake tests cover first-snapshot silence, new-order detection and acknowledgement, blocked duplicate writes and reconciliation, session loss, order PATCH/CSRF and bearer headers, revoked access after CSRF, 409 conflicts, lost connections, and printer authorization/revocation, missing profiles, successful send and uncertain outcomes.
+- On the Samsung SM-X210, two synthetic Orders UI tests passed: queue navigation/detail/recreation and alert acknowledgement. Four screenshot-protection regression tests passed. A third Orders UI test was skipped because the tablet did not honor the Activity orientation request; both orientations therefore remain unverified. No real order transitions or printer commands were issued.
+- No source/destination screenshot comparison was possible; no claim of pixel-perfect parity is made. The shell differs from the source while the migrated board resources are based on its layouts.
+- Physical printer transport, output, and Android local-network permission behavior need separately authorized verification. The source's LAN-only Kitchen profile requirement is retained. No live backend mutation, physical print, payment or production configuration change was made.
+- Further end-to-end fake coverage remains desirable for every payment/status transition, real backend response variants, concurrent staff changes, acknowledgement across all lifecycle conditions, and duplicate printing across process recreation. Source behavior does not promise exactly-once physical printing.
+
+## Safe manual verification
+
+With an isolated non-production backend and an authorized ADMIN test session, open Orders, verify the four queues and detail dialogs, then exercise transitions with synthetic orders. Check foreground alert acknowledgement, disconnect/reconnect behavior and rotation on a device that supports both orientations. Test automatic and manual printing only after separately authorizing a physical printer test and inspecting the chosen Kitchen profile.

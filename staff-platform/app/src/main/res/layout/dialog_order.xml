@@ -1,0 +1,12 @@
+<?xml version="1.0" ?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content">
+    <LinearLayout android:orientation="vertical" android:padding="20dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+        <TextView android:id="@+id/detailBody" android:textIsSelectable="true" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+        <TextView android:id="@+id/detailNotice" android:accessibilityLiveRegion="polite" android:paddingVertical="8dp" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+        <LinearLayout android:id="@+id/actions" android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+        <LinearLayout android:id="@+id/cancelOrderSection" android:visibility="gone" android:orientation="vertical" android:layout_marginTop="24dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+            <TextView android:text="@string/ord_order_cancellation_section" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+            <com.google.android.material.button.MaterialButton style="@style/ord_DashboardOutline" android:id="@+id/cancelOrderAction" android:text="@string/ord_label_cancel_order" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

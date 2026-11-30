@@ -1,0 +1,38 @@
+<resources>
+<string name="smtp_title">Email / SMTP</string><string name="smtp_subtitle">Outgoing email configuration</string>
+<string name="smtp_admin">ADMIN only · Backend managed</string>
+<string name="smtp_help">Configure outgoing email on the backend. Configured, enabled and tested are separate states.</string>
+<string name="smtp_unsaved">Unsaved changes</string><string name="smtp_save">Save changes</string>
+<string name="smtp_cancel">Cancel changes</string><string name="smtp_reload">Reload</string>
+<string name="smtp_host">SMTP host</string><string name="smtp_port">SMTP port</string>
+<string name="smtp_username">SMTP username</string><string name="smtp_from">Sender email</string>
+<string name="smtp_starttls">Require STARTTLS</string>
+<string name="smtp_password">Replacement SMTP password</string><string name="smtp_replace">Replace SMTP password</string>
+<string name="smtp_clear">Explicitly clear SMTP password</string>
+<string name="smtp_password_help">Blank input preserves the saved password. Explicit clearing suppresses environment/default fallback. Replacement and clearing cannot be combined. Password input clears after submission, rotation or backgrounding.</string>
+<string name="smtp_master_key">The backend credential master key is unavailable. New password replacements are disabled.</string>
+<string name="smtp_status">Configuration: %1$s\nEffective enabled: %2$s\nValidation: %3$s\nLast tested: %4$s\nUpdated: %5$s · %6$s</string>
+<string name="smtp_password_status">Password: %1$s · Source: %2$s</string>
+<string name="smtp_source">Source: %1$s</string>
+<string name="smtp_configured">Configured</string><string name="smtp_not_configured">Not configured</string>
+<string name="smtp_enabled">Enabled</string><string name="smtp_disabled">Disabled</string>
+<string name="smtp_never">Not recorded</string>
+<string name="smtp_source_dashboard">Dashboard managed</string><string name="smtp_source_environment">Environment/default supplied</string>
+<string name="smtp_test">Test saved connection</string>
+<string name="smtp_recipient">Test email recipient</string><string name="smtp_send">Send test email</string>
+<string name="smtp_diagnostic_help">Diagnostics use saved backend configuration only and contact the SMTP server. Test connection does not send email. Send test email sends one explicit message to the confirmed recipient.</string>
+<string name="smtp_dirty_help">Save or cancel configuration edits before testing. Unsaved values are never sent to diagnostics.</string>
+<string name="smtp_confirm_save_title">Save SMTP configuration?</string>
+<string name="smtp_confirm_save_message">This changes the backend outgoing email configuration. Explicit password clearing also suppresses environment/default fallback. Enabled email features may require a configured SMTP service.</string>
+<string name="smtp_confirm_test_title">Test saved SMTP connection?</string>
+<string name="smtp_confirm_test_message">The backend will contact the SMTP server using its saved configuration. No email will be sent. Proceed only for an authorized test environment.</string>
+<string name="smtp_confirm_email_title">Send a test email?</string>
+<string name="smtp_confirm_email_message">Send one test email to %1$s using the saved backend SMTP configuration? This may deliver a real email. Proceed only when separately authorized.</string>
+<string name="smtp_discard_title">Discard unsaved SMTP changes?</string>
+<string name="smtp_discard_message">Stay to keep editing, or discard and continue. Password input will be cleared.</string>
+<string name="smtp_stay">Stay</string><string name="smtp_continue">Continue</string><string name="smtp_discard">Discard and continue</string>
+<string name="smtp_loading">Loading configuration…</string><string name="smtp_saving">Saving configuration…</string>
+<string name="smtp_testing">Testing saved connection…</string><string name="smtp_sending">Sending test email…</string>
+<string-array name="smtp_sections"><item>Server configuration</item><item>SMTP credentials</item><item>Connection diagnostics</item></string-array>
+<string-array name="smtp_descriptions"><item>Host, port, sender and transport security</item><item>Write-only password management</item><item>Test the saved configuration with explicit confirmation</item></string-array>
+</resources>

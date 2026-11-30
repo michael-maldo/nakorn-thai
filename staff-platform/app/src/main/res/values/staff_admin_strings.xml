@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+ <string name="sa_title">Staff Admin</string><string name="sa_add">Add staff account</string><string name="sa_reload">Reload accounts</string>
+ <string name="sa_loading">Loading staff accounts…</string><string name="sa_empty">No staff accounts returned.</string>
+ <string name="sa_new">New account</string><string name="sa_edit">Edit account</string><string name="sa_username">Username</string>
+ <string name="sa_role">Role</string><string name="sa_enabled">Account enabled</string><string name="sa_password">Password</string>
+ <string name="sa_new_password">New password (leave blank to keep current)</string><string name="sa_save">Save account</string>
+ <string name="sa_cancel">Cancel</string><string name="sa_edit_button">Edit</string>
+ <string name="sa_hint">Use at least 12 characters and at most 72 UTF-8 bytes. Editing an account revokes its sessions. The last enabled administrator cannot be disabled or demoted.</string>
+ <string name="sa_status_enabled">Enabled</string><string name="sa_status_disabled">Disabled</string>
+ <string name="sa_row_role_status">%1$s · %2$s</string><string name="sa_edit_description">Edit %1$s</string>
+ <string name="sa_disable_title">Disable account?</string><string name="sa_disable_message">This update disables the account and revokes its sessions.</string>
+ <string name="sa_password_cleared">Password cleared. Re-enter it before saving.</string>
+ <string name="sa_disable_confirm">Continue</string><string name="sa_busy">Wait for the current request to finish.</string>
+ <string-array name="sa_role_labels"><item>Front of house (FOH)</item><item>Kitchen (BOH)</item><item>Administrator (ADMIN)</item></string-array>
+</resources>

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/loginScreen" android:layout_width="match_parent"
+    android:layout_height="match_parent" android:fillViewport="true"
+    android:background="?android:attr/colorBackground">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="24dp" android:gravity="center_vertical">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="@string/auth_title" android:textSize="26sp" android:textStyle="bold" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="@string/auth_admin_required" android:paddingVertical="16dp" />
+        <com.google.android.material.textfield.TextInputLayout
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:hint="@string/auth_username">
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/loginUsername" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:inputType="text|textNoSuggestions"
+                android:singleLine="true" android:maxLength="50" android:imeOptions="actionNext"
+                android:autofillHints="username" />
+        </com.google.android.material.textfield.TextInputLayout>
+        <com.google.android.material.textfield.TextInputLayout
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:hint="@string/auth_password" app:endIconMode="password_toggle">
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/loginPassword" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:inputType="textPassword"
+                android:singleLine="true" android:imeOptions="actionDone"
+                android:autofillHints="password" android:saveEnabled="false" />
+        </com.google.android.material.textfield.TextInputLayout>
+        <ProgressBar android:id="@+id/loginProgress" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:layout_gravity="center_horizontal" />
+        <TextView android:id="@+id/loginMessage" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:accessibilityLiveRegion="polite"
+            android:paddingVertical="12dp" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/loginButton"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="@string/auth_login" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/retrySessionButton"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="@string/auth_retry" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/loginLogoutButton"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="@string/auth_logout" />
+    </LinearLayout>
+</ScrollView>
