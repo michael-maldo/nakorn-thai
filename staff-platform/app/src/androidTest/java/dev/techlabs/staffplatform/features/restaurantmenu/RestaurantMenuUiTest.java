@@ -47,6 +47,36 @@ public class RestaurantMenuUiTest{
       onView(withId(R.id.menuCount)).check(matches(withText("1 shown · 1 total")));
     }
   }
+
+  @Test public void peerTabsKeepSelectionAndProtectCombinationDraftAcrossRecreation() {
+    try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+      open(scenario);
+      menuTab(R.string.menu_items).check(matches(isSelected()));
+      onView(withText("Combo Meals")).check(doesNotExist());
+      menuTab(R.string.menu_collections).perform(click()).check(matches(isSelected()));
+      onView(withId(R.id.menuPageTitle)).check(matches(withText(R.string.mp_collections_heading)));
+      menuTab(R.string.combo_meals_title).perform(click()).check(matches(isSelected()));
+      onView(withId(R.id.menuBreadcrumb)).check(matches(withText("Menu / Combinations")));
+      onView(withId(R.id.comboTitle)).check(matches(withText("Combinations")));
+      onView(withId(R.id.comboAdd)).perform(click());
+      onView(withId(R.id.comboName)).perform(scrollTo(),replaceText("Fixture draft"),closeSoftKeyboard());
+      scenario.recreate();
+      menuTab(R.string.combo_meals_title).check(matches(isSelected()));
+      onView(withId(R.id.comboName)).check(matches(withText("Fixture draft")));
+      menuTab(R.string.menu_items).perform(click());
+      onView(withText("Keep editing")).inRoot(isDialog()).perform(click());
+      menuTab(R.string.combo_meals_title).check(matches(isSelected()));
+      menuTab(R.string.menu_collections).perform(click());
+      onView(withText("Discard")).inRoot(isDialog()).perform(click());
+      menuTab(R.string.menu_collections).check(matches(isSelected()));
+      menuTab(R.string.menu_items).perform(click()).check(matches(isSelected()));
+      onView(withId(R.id.menuCount)).check(matches(withText("1 shown · 1 total")));
+    }
+  }
+
+  private androidx.test.espresso.ViewInteraction menuTab(int title) {
+    return onView(allOf(withText(title),isDescendantOfA(withId(R.id.menuTabs))));
+  }
   void item(){onView(allOf(withId(R.id.menuRowText),isDescendantOfA(withTagValue(is((Object)("menu.row."+FakeMenuRepository.ITEM)))))).perform(reveal(),click());}
   void field(String key,String value){onView(withTagValue(is((Object)("menu.field."+key)))).perform(scrollTo(),replaceText(value),closeSoftKeyboard());}
   void tagged(String tag){onView(withTagValue(is((Object)tag))).perform(scrollTo(),click());}

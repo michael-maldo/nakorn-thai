@@ -3,6 +3,8 @@
     android:id="@+id/menuRoot" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="@dimen/menu_space_medium" android:background="@color/menu_canvas">
 <TextView android:id="@+id/menuBreadcrumb" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/menu_muted" android:textSize="12sp" android:paddingBottom="4dp"/>
 <com.google.android.material.tabs.TabLayout android:id="@+id/menuTabs" android:layout_width="match_parent" android:layout_height="48dp" app:tabMode="scrollable" app:tabGravity="start" app:tabMinWidth="0dp" app:tabPaddingStart="8dp" app:tabPaddingEnd="8dp" app:tabIndicatorColor="@color/menu_accent" app:tabSelectedTextColor="@color/menu_accent" app:tabTextColor="@color/menu_muted" android:background="@android:color/transparent"/>
+<LinearLayout android:id="@+id/menuCataloguePanel" android:layout_width="match_parent"
+    android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical">
 <LinearLayout android:id="@+id/menuHeader" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="12dp" android:paddingBottom="12dp">
 <LinearLayout android:id="@+id/menuHeading" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
 <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/mp_kicker" android:textColor="@color/menu_muted" android:textSize="11sp" android:letterSpacing="0.12"/>
@@ -10,8 +12,6 @@
 </LinearLayout>
 <com.google.android.material.button.MaterialButton android:id="@+id/menuRefresh" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/menu_refresh" android:layout_marginStart="12dp"/>
 </LinearLayout>
-<com.google.android.material.button.MaterialButton android:id="@+id/menuCombos" style="@style/Widget.Material3.Button.OutlinedButton"
-    android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/combo_meals_title"/>
 <ProgressBar android:id="@+id/menuProgress" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="4dp" android:indeterminate="true"/>
 <TextView android:id="@+id/menuMessage" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="4" android:ellipsize="end" android:accessibilityLiveRegion="polite" android:textSize="14sp" android:padding="12dp" android:visibility="gone"/>
 <LinearLayout android:id="@+id/menuListPanel" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical">
@@ -53,4 +53,8 @@
 <LinearLayout android:id="@+id/menuRelated" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="16dp"/>
 </LinearLayout>
 </androidx.core.widget.NestedScrollView>
+</LinearLayout>
+<androidx.fragment.app.FragmentContainerView android:id="@+id/menuCombinationsPanel"
+    android:layout_width="match_parent" android:layout_height="0dp"
+    android:layout_weight="1" android:visibility="gone"/>
 </LinearLayout>

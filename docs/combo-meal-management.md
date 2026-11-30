@@ -72,7 +72,10 @@ using `ConfigurationHandler.recordChange` in the same transaction.
 
 ## StaffPlatform
 
-Open **Settings → Restaurant Menu → Combo Meals**. The management list supports
+Open **Settings → Restaurant Menu** and select **Combinations** in the
+**Items | Collections | Combinations** tab bar. The breadcrumb reads
+**Menu / Combinations**, and **Create combination** opens the editor. The
+management list supports
 name search, active filtering, reload, editing and confirmed deletion. The
 editor groups general information, fixed components and pricing. Wider
 layouts provide independent scroll areas for the component editor and price
@@ -87,6 +90,12 @@ After an uncertain mutation, the client requires reload before retrying. A
 stable draft UUID lets it check whether a create already succeeded. Android
 uses the established session-bound HTTP transport and existing catalogue
 media. No additional image storage is introduced.
+
+`RestaurantMenuViewModel` owns the selected tab. `RestaurantMenuFragment`
+hosts `ComboMealsFragment` as a child and retains it when another tab is
+selected. Tab switching and sidebar navigation use the combo editor’s
+existing discard confirmation. The `settings.menu` compatibility route
+continues to open Restaurant Menu.
 
 ### Conceptual architecture
 
@@ -105,6 +114,7 @@ flowchart LR
 
 ```mermaid
 sequenceDiagram
+    participant P as RestaurantMenuFragment
     participant F as ComboMealsFragment
     participant V as ComboMealsViewModel
     participant R as ComboMealRepository.Backend
@@ -112,6 +122,8 @@ sequenceDiagram
     participant S as ComboMealService
     participant M as MenuPricing and MenuCatalogRules
     participant DB as PostgreSQL
+    P->>P: TabLayout callback selects Combinations via RestaurantMenuViewModel.tab
+    P->>F: showCombinations creates or shows the child fragment
     F->>V: Android onViewCreated subscribes to changes
     V->>R: reload calls list
     R-)C: async GET /api/staff/menu/combos
@@ -189,11 +201,35 @@ and savings to 1570 cents. Removing the override moved the effective price
 to 8560 cents and cleared savings. The live management API also rejected
 referenced membership removal and a stale update.
 
-### Physical acceptance evidence
+### Shared navigation tablet verification
+
+The Samsung SM-X210 verified Items, Collections and Combinations selection
+against the isolated Spring Boot and PostgreSQL environment. The three tabs
+remained usable across portrait and landscape, including with the sidebar
+collapsed. The editor kept its draft and selected tab on rotation. Keeping
+the draft left Combinations selected, and confirming discard opened the
+requested tab. A disposable FOH account saw the ADMIN-required sign-in
+screen, and the live combo list request returned HTTP 403.
+
+- [Items selected in portrait](menu/combo-meals/nav-items-portrait.png)
+- [Collections selected in portrait](menu/combo-meals/nav-collections-portrait.png)
+- [Combinations selected in portrait](menu/combo-meals/nav-combinations-portrait.png)
+- [Combinations selected in landscape](menu/combo-meals/nav-combinations-landscape.png)
+- [Landscape editor and pricing rail](menu/combo-meals/nav-editor-landscape.png)
+- [Collections selected with the sidebar collapsed](menu/combo-meals/nav-collections-landscape-collapsed.png)
+
+The full Android JVM suite passed (495 tests). Debug assembly, lint and
+instrumentation APK assembly passed. Three focused cases passed on the
+Samsung, covering tab selection and draft protection through recreation,
+legacy route compatibility, and non-ADMIN rejection.
+
+### Initial Stage 1 physical acceptance evidence
 
 The Samsung SM-X210 ran a dedicated debug application ID with a test-only
 TLS trust anchor and ADB forwarding to an isolated Spring Boot service.
 The original shop app and release network policy were preserved.
+These screenshots record the original Stage 1 interface before the shared
+tab correction.
 
 - [Empty list](menu/combo-meals/combo-empty-portrait.png)
 - [Collection-filtered selector](menu/combo-meals/combo-selector-portrait.png)
@@ -249,8 +285,7 @@ editor with the prior draft absent. The entire check used disposable staff
 accounts and the dedicated acceptance package.
 
 The closeout also restored the existing `settings.menu` alias to Restaurant
-Menu. Combo Meals uses its own `settings.comboMeals` destination. The
-`legacyMenuRouteStillOpensRestaurantMenu` instrumentation test covers the
+Menu. The `legacyMenuRouteStillOpensRestaurantMenu` instrumentation test covers the
 alias. After the correction, all 495 Android JVM tests re-executed and
 passed, and the debug build, lint and instrumentation APK build passed.
 
