@@ -85,6 +85,13 @@ function fixture() {
       return Response.json(window.photoCollection(savedHomepage.collections.find(c => String(url).includes('/'+c.id+'/'))));
     }
     if (url === '/api/orders/options') return Response.json({ enabled: window.orderingEnabled });
+    if (url === '/api/orders/quote') {
+      const items = JSON.parse(options.body).items;
+      const baseTotalMinor = items.reduce((total, line) => total + line.quantity * line.expectedUnitPriceMinor, 0);
+      return Response.json({currency:'AUD', totalMinor:baseTotalMinor, quotationToken:null,
+        expiresAt:new Date(Date.now()+300000).toISOString(),
+        financialSnapshot:{baseTotalMinor, holidaySurchargeMinor:0, holidaySurchargePercentage:0}});
+    }
     if (url === '/api/payments/options') return Response.json({ payAtRestaurant: true });
     throw new Error(`Unexpected API: ${url}`);
   };
@@ -224,8 +231,12 @@ try {
   await waitFor("document.querySelector('.featured-order-status')?.textContent.includes('added to your cart')");
   await evaluate("document.querySelector('.cart-dock button').click()");
   await waitFor(`document.querySelector(".cart-dialog[open] a[href='#/checkout']")`);
-  await evaluate(`document.querySelector(".cart-dialog a[href='#/checkout']").click()`);
+  await waitFor("document.querySelector('.cart-dialog .financial-summary')");
+  await evaluate("document.querySelector('[aria-label=\"Close shopping cart\"]').click()");
+  await evaluate("document.querySelector('.featured-order-status a[href=\"#/checkout\"]').click()");
   await waitFor("document.querySelector('h1')?.textContent === 'Pickup checkout' && document.querySelector('main').textContent.includes('Prawns')");
+  await waitFor("document.querySelector('.checkout-summary .financial-summary')");
+  assert.equal(await evaluate("document.querySelector('.checkout-quote-confirm input').checked"), false);
 
   await evaluate("window.location.hash='/menu'");
   const menuPhoto=await photoGeometry('.restaurant-menu-photo');

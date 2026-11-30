@@ -115,7 +115,7 @@ public class CreateOrderHandler {
                     case EXPIRED -> throw new QuotationException("QUOTATION_EXPIRED");
                     case CHANGED -> throw new QuotationException("QUOTATION_STALE");
                 }
-            } else if (priced.financial().holidaySurchargeMinor() > 0) {
+            } else if (priced.surchargeEnabled()) {
                 throw new QuotationException("QUOTATION_REQUIRED");
             }
             var financial = priced.financial();

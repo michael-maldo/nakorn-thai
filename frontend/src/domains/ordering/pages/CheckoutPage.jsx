@@ -11,6 +11,8 @@ import Header from '../../../website/components/Header';
 import { useCart } from '../model/CartContext';
 import { cartTotal, money } from '../model/cartReducer';
 import { getOrderingOptions, submitOrder } from '../api/orderApi';
+import useCartQuotation from '../hooks/useCartQuotation.js';
+import FinancialSummary from '../components/FinancialSummary.jsx';
 import { prepareCheckout, resumeOrder, recoverCheckoutFailure, refreshCartPrices } from '../api/checkoutApi';
 import CheckoutSummary from '../components/CheckoutSummary';
 
@@ -35,14 +37,20 @@ export default function CheckoutPage() {
   const [paymentOptionsError,setPaymentOptionsError]=useState(''),[orderingOptionsError,setOrderingOptionsError]=useState('');
   const [paymentOptions, setPaymentOptions] = useState({});
   const [now,setNow]=useState(Date.now());
+  const { quotation, quoteError, refreshQuotation } = useCartQuotation(cart, !pending && enabled);
+  const [confirmedQuote, setConfirmedQuote] = useState(null);
+  const currentQuote = quotation && Date.parse(quotation.expiresAt) > now ? quotation : null;
+  const confirmed = !!currentQuote && confirmedQuote === currentQuote;
+  const currentCart = useRef(cart);
+  currentCart.current = cart;
   const summaryCart=busy&&!cart.length?lastCart.current:cart;
   useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(timer);},[]);
   useEffect(() => observeOptions(signal => paymentRequest('/api/payments/options',{signal}), options=>{setPaymentOptions(options);setPaymentOptionsError('');},
     e => { setPaymentOptions({}); setPaymentOptionsError(e.message); }), []);
   useEffect(() => {
     if (pending) return;
-    setPaymentMethod(current => (current === 'PAYPAL' ? paymentOptions.paypal === true : current === 'PAYID' ? paymentOptions.payid === true : current === 'PAY_AT_RESTAURANT' && paymentOptions.payAtRestaurant === true)
-      ? current : paymentOptions.payAtRestaurant === true ? 'PAY_AT_RESTAURANT' : paymentOptions.paypal === true ? 'PAYPAL' : paymentOptions.payid === true ? 'PAYID' : '');
+    setPaymentMethod(current => (current === 'PAYPAL' ? paymentOptions.paypal === true : current === 'PAY_AT_RESTAURANT' && paymentOptions.payAtRestaurant === true)
+      ? current : paymentOptions.payAtRestaurant === true ? 'PAY_AT_RESTAURANT' : paymentOptions.paypal === true ? 'PAYPAL' : '');
   }, [paymentOptions, pending]);
   useEffect(() => observeOptions(getOrderingOptions, options => {
     setOrderingOptionsError('');setPhoneRequired(options.phoneRequired !== false); setEnabled(options.enabled === true);
@@ -74,25 +82,29 @@ export default function CheckoutPage() {
       dispatch({ type: 'replace', lines: merged });
   }
   async function refresh() {
-    setBusy(true); setError('');
+    setBusy(true); setError(''); setConfirmedQuote(null); refreshQuotation();
     try {
       const lines = await refreshCartPrices(cart);
+      if (!mounted.current || currentCart.current !== cart) return;
       updateReviewedLines(lines);
       setError(lines.some((line) => line.issue) ? 'Review the marked cart items before ordering.' : 'Cart refreshed. Review the prices and options before submitting.');
     } catch (failure) { setError(failure.message); }
     finally { setBusy(false); }
   }
   async function place(event) {
-    event.preventDefault(); if (submitting.current||busy) return; if(!pending&&(!enabled||!(paymentMethod==='PAYPAL'?paymentOptions.paypal===true:paymentMethod==='PAYID'?paymentOptions.payid===true:paymentMethod==='PAY_AT_RESTAURANT'&&paymentOptions.payAtRestaurant===true))){setError('Ordering or the selected payment method is currently unavailable. Please try again later.');return;} if(!pending&&phoneRequired&&!isVerified(phone)){setError('Verify your current mobile by SMS before placing an order.');return;} submitting.current=true;setBusy(true); setError('');
+    event.preventDefault(); if (submitting.current||busy) return; if(!pending&&(!enabled||!(paymentMethod==='PAYPAL'?paymentOptions.paypal===true:paymentMethod==='PAY_AT_RESTAURANT'&&paymentOptions.payAtRestaurant===true))){setError('Ordering or the selected payment method is currently unavailable. Please try again later.');return;} if(!pending&&phoneRequired&&!isVerified(phone)){setError('Verify your current mobile by SMS before placing an order.');return;} submitting.current=true;setBusy(true); setError('');
     let payload = pending;
     try {
       if (payload) {
         await resumeOrder(payload, cart);
       } else {
+        if (!confirmed || Date.parse(currentQuote.expiresAt) <= Date.now())
+          throw new Error('Review and confirm a current quote before placing your order.');
         const reviewed = await prepareCheckout(cart);
         if(!mounted.current)return;
-        dispatch({ type: 'replace', lines: reviewed.lines });
-        payload = { requestId: crypto.randomUUID(), trackingToken: Array.from(crypto.getRandomValues(new Uint8Array(32)), (n) => n.toString(16).padStart(2, '0')).join(''),
+        if (currentCart.current !== cart) throw new Error('Your cart changed. Review and confirm the new total.');
+        if (Date.parse(currentQuote.expiresAt) <= Date.now()) throw new Error('The quotation expired. Request and confirm a new quote.');
+        payload = { quotationToken: currentQuote.quotationToken, requestId: crypto.randomUUID(), trackingToken: Array.from(crypto.getRandomValues(new Uint8Array(32)), (n) => n.toString(16).padStart(2, '0')).join(''),
           customerName: name, phone:phone.destination, phoneVerificationId:isVerified(phone)?phone.id:null, notes, email: email || null, paymentMethod, items: reviewed.items };
         // Persist before submitting, so a lost response cannot duplicate the order.
         sessionStorage.setItem(PENDING_ORDER, JSON.stringify(payload)); setPending(payload);
@@ -100,12 +112,16 @@ export default function CheckoutPage() {
       }
       if(mounted.current)await complete(payload);
     } catch (failure) {
-      setError(failure.message); updateReviewedLines(failure.lines);
+      if (!mounted.current) return;
+      setError(failure.message);
+      if (currentCart.current === cart) updateReviewedLines(failure.lines);
+      if (['QUOTATION_REQUIRED','QUOTATION_INVALID','QUOTATION_EXPIRED','QUOTATION_STALE'].includes(failure.code)) { setConfirmedQuote(null); refreshQuotation(); }
       if (failure.clearPending) forgetPending();
       else if ([400, 409, 503].includes(failure.status) && payload) {
         const recovery = await recoverCheckoutFailure(failure, payload, cart);
-        if (recovery.order&&mounted.current) await complete(payload);
-        else { if (recovery.clearPending) forgetPending(); updateReviewedLines(recovery.lines); setError(recovery.message); }
+        if (!mounted.current) return;
+        if (recovery.order) await complete(payload);
+        else { if (recovery.clearPending) forgetPending(); if (currentCart.current === cart) updateReviewedLines(recovery.lines); setError(recovery.message); }
       }
     } finally { submitting.current=false;if(mounted.current)setBusy(false); }
   }
@@ -119,7 +135,11 @@ export default function CheckoutPage() {
       <aside className="order-panel checkout-summary" aria-label="Order summary"><h2>Your order</h2>
         {summaryCart.map((line) => <div className="checkout-item" key={line.key}><CheckoutSummary line={line} compact />
           {!pending&&<button className="checkout-text-button" type="button" disabled={busy} onClick={() => dispatch({ type: 'remove', id: line.key })}>Remove {line.dishName}</button>}</div>)}
-        <p className="checkout-total"><span>Total <small>AUD</small></span><strong>{money(cartTotal(summaryCart))}</strong></p>
+        <div aria-live="polite">{currentQuote ? <FinancialSummary {...currentQuote} /> : !pending && <>
+          <p>Estimated subtotal {money(cartTotal(summaryCart))}</p>
+          {enabled && <p>{quoteError || (quotation ? 'This quotation expired.' : 'Checking current prices…')}</p>}
+          {(quoteError || quotation) && <button type="button" disabled={busy} onClick={refreshQuotation}>Request a new quote</button>}
+        </>}</div>
         {!pending&&<button className="checkout-text-button" type="button" disabled={busy} onClick={refresh}>Refresh cart prices and availability</button>}
         <div className="checkout-pickup"><h3>Pickup at Nakorn Thai</h3><p>233 Glenferrie Rd<br />Malvern VIC 3144</p><p>We’ll confirm your order and pickup time before preparation begins.</p></div>
       </aside><div className="order-panel checkout-details">
@@ -131,10 +151,11 @@ export default function CheckoutPage() {
         <p className="checkout-muted">We use your contact details for order updates and tracking recovery.</p>
         <label>Order notes (optional)<textarea maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)} disabled={busy} placeholder="Anything we should know about your order?" /></label>
         <fieldset className="checkout-payment"><legend>How would you like to pay?</legend>
-          {[['PAY_AT_RESTAURANT','Pay at restaurant','Pay when you collect your order.',paymentOptions.payAtRestaurant],['PAYPAL','PayPal','Approve your payment securely on PayPal’s website.',paymentOptions.paypal],['PAYID','PayID bank transfer','Transfer using the instructions on your receipt.',paymentOptions.payid]].filter(option=>option[3]===true).map(([value,label,description])=><label className="checkout-payment-choice" key={value}><input type="radio" name="paymentMethod" value={value} checked={paymentMethod===value} onChange={()=>setPaymentMethod(value)} disabled={busy} /><span><strong>{label}</strong><small>{description}</small></span></label>)}
+          {[['PAY_AT_RESTAURANT','Pay in Store','Pay at the restaurant when you collect your order.',paymentOptions.payAtRestaurant],['PAYPAL','PayPal','Approve your payment securely on PayPal’s website.',paymentOptions.paypal]].filter(option=>option[3]===true).map(([value,label,description])=><label className="checkout-payment-choice" key={value}><input type="radio" name="paymentMethod" value={value} checked={paymentMethod===value} onChange={()=>setPaymentMethod(value)} disabled={busy} /><span><strong>{label}</strong><small>{description}</small></span></label>)}
         </fieldset>
       </>}
-      <button className="button button-primary checkout-submit" disabled={busy || (!pending && (!enabled || !paymentMethod || (phoneRequired&&!isVerified(phone,now)) || cart.some((line) => line.issue)))}>{busy ? paymentMethod==='PAYPAL'?'Continuing to PayPal…':'Placing your order…' : pending ? 'Continue saved order' : paymentMethod==='PAYPAL'?'Continue to PayPal':'Place pickup order'}</button>
+      {!pending && <label className="checkout-quote-confirm"><input type="checkbox" checked={confirmed} disabled={busy || !currentQuote} onChange={e=>setConfirmedQuote(e.target.checked ? currentQuote : null)} /> <span>I confirm the quoted total{currentQuote ? ` of ${money(currentQuote.totalMinor)}` : ''}.</span></label>}
+      <button className="button button-primary checkout-submit" disabled={busy || (!pending && (!enabled || !paymentMethod || !confirmed || (phoneRequired&&!isVerified(phone,now)) || cart.some((line) => line.issue)))}>{busy ? paymentMethod==='PAYPAL'?'Continuing to PayPal…':'Placing your order…' : pending ? 'Continue saved order' : paymentMethod==='PAYPAL'?'Continue to PayPal':'Place pickup order'}</button>
       <p className="checkout-muted checkout-submit-note">{paymentMethod==='PAYPAL'?'You’ll return here after PayPal approval. Payment is confirmed securely before the restaurant can accept your order.':'Your order needs restaurant confirmation before preparation begins.'}</p>
       </div>
     </form>}

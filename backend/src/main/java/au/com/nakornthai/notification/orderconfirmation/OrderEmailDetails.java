@@ -1,6 +1,7 @@
 package au.com.nakornthai.notification.orderconfirmation;
 
 import au.com.nakornthai.ordering.infrastructure.OrderJpaEntity;
+import au.com.nakornthai.ordering.infrastructure.OrderFinancialSnapshot;
 import java.math.BigDecimal;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -39,6 +40,15 @@ public final class OrderEmailDetails {
     body.append("    Adjustment each: ").append(money(option.getPriceDeltaMinor(),order.getCurrency())).append('\n');
    }
    body.append("  Line total: ").append(money(Math.multiplyExact(item.getUnitPriceMinor(),item.getQuantity()),order.getCurrency())).append('\n');
+  }
+  if (!staff) {
+   var financial = OrderFinancialSnapshot.from(order);
+   body.append("\nSubtotal: ").append(money(financial.baseTotalMinor(), order.getCurrency())).append('\n');
+   if (financial.holidaySurchargePercentage() != null && financial.holidaySurchargePercentage().signum() > 0) {
+    body.append(financial.holidayName()).append(" surcharge (")
+        .append(financial.holidaySurchargePercentage().toPlainString()).append("%): ")
+        .append(money(financial.holidaySurchargeMinor(), order.getCurrency())).append('\n');
+   }
   }
   body.append("\nTotal: ").append(money(order.getTotalMinor(),order.getCurrency())).append('\n');
   if(order.getNotes()!=null&&!order.getNotes().isBlank())body.append("\nCustomer notes:\n").append(order.getNotes()).append('\n');

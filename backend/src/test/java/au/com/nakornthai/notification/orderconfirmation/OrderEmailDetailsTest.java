@@ -17,6 +17,22 @@ class OrderEmailDetailsTest {
   assertFalse(body.contains("secret-hash"));assertFalse(body.contains(order.getId().toString()));assertFalse(body.contains("guest@example.com"));
   assertTrue(OrderEmailDetails.format(order,ZoneOffset.UTC,true).contains("Phone: +61434778435"));
  }
+ @Test void customerEmailShowsTheStoredFinancialSnapshot(){
+  var order=order();
+  order.setBaseTotalMinor(8550L);
+  order.setHolidayName("Christmas Day");
+  order.setHolidaySurchargePercentage(new java.math.BigDecimal("15.00"));
+  order.setHolidaySurchargeMinor(1283);
+  order.setTotalMinor(9833);
+  var body=OrderEmailDetails.format(order,ZoneOffset.UTC,false);
+  assertTrue(body.contains("Subtotal: AUD 85.50"));
+  assertTrue(body.contains("Christmas Day surcharge (15.00%): AUD 12.83"));
+  assertTrue(body.contains("Total: AUD 98.33"));
+  assertFalse(body.contains(order.getEmail()));
+  var historical=OrderEmailDetails.format(order(),ZoneOffset.UTC,false);
+  assertTrue(historical.contains("Subtotal: AUD 50.95"));
+  assertFalse(historical.contains("surcharge"));
+ }
  @Test void optionalValuesAndPaidStatus(){var order=order();order.setNotes(null);order.setPhone(null);order.setEmail(null);order.setPaidAt(Instant.now());order.getItems().getFirst().setVariationName(null);var body=OrderEmailDetails.format(order,ZoneOffset.UTC,true);assertTrue(body.contains("Payment: Paid"));assertFalse(body.contains("null"));assertFalse(body.contains("Customer notes"));assertFalse(body.contains("Phone:"));}
  @Test void labelsAndPickupTimeAreReadableAcrossLocalMidnight(){
   var order=order();order.setPaymentMethod("PAYPAL");order.setStatus("ACCEPTED");order.setEstimatedReadyAt(Instant.parse("2030-10-07T14:15:00Z"));

@@ -63,7 +63,7 @@ export function FeaturedDishCard({ dish, available, addedMessage, onOpen }) {
       {!available && <p className="dish-unavailable">Currently unavailable</p>}
       <button className="button button-outline dish-order-button" type="button" aria-haspopup="dialog"
         aria-label={`${action}: ${dish.name}`} onClick={onOpen}>{action}</button>
-      {addedMessage && <p className="featured-order-status" aria-hidden="true">{addedMessage}</p>}
+      {addedMessage && <p className="featured-order-status"><span aria-hidden="true">{addedMessage}</span> <a href="#/checkout">Review pickup order</a></p>}
     </article>
   );
 }

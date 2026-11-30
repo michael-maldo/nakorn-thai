@@ -28,6 +28,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(properties={
     "ONLINE_ORDERING_ENABLED=true",
+    "nakorn.holiday-surcharge.enabled=false",
+    "nakorn.quotation.signing-key-base64=",
     "PAYPAL_ENABLED=true",
     "PAYPAL_ENV=sandbox",
     "PAYPAL_CLIENT_ID=test-client-id",
@@ -87,6 +89,32 @@ class VerifiedOrderIntegrationTest {
   fields.put("orderEmail",String.valueOf(customer));fields.put("staffOrderEmail",String.valueOf(staff));
   fields.put("staffOrderEmailAddress","first@example.test");fields.put("orderSms","false");fields.put("orderPhoneRequired","false");
   settings.setOperationalConfiguration(fields);em.flush();
+ }
+ @Test void missingSigningKeyAllowsAuthoritativeOrdinaryQuoteAndIdempotentCheckout() throws Exception {
+  var challenge = verified();
+  var checkout = request(challenge, "0412345678", null, "PAY_AT_RESTAURANT");
+  var quoteRequest = json.writeValueAsString(Map.of("items", checkout.get("items")));
+  mvc.perform(post("/api/orders/quote").contentType("application/json").content(quoteRequest))
+      .andExpect(status().isForbidden());
+  mvc.perform(post("/api/orders/quote").with(csrf()).contentType("application/json").content(quoteRequest))
+      .andExpect(status().isOk())
+      .andExpect(header().string("Cache-Control", "no-store"))
+      .andExpect(jsonPath("$.quotationToken").hasJsonPath())
+      .andExpect(jsonPath("$.quotationToken").value(org.hamcrest.Matchers.nullValue()))
+      .andExpect(jsonPath("$.expiresAt").value(now.plusSeconds(300).toString()))
+      .andExpect(jsonPath("$.financialSnapshot.baseTotalMinor").value(1990))
+      .andExpect(jsonPath("$.financialSnapshot.holidaySurchargeMinor").value(0))
+      .andExpect(jsonPath("$.totalMinor").value(1990));
+  assertNull(jdbc.queryForObject("SELECT consumed_order_id FROM contact_verification WHERE id=?", UUID.class, challenge));
+  checkout.put("quotationToken", null);
+  for (int attempt = 0; attempt < 2; attempt++) {
+   mvc.perform(post("/api/orders").with(csrf()).contentType("application/json").content(json.writeValueAsString(checkout)))
+       .andExpect(status().isCreated())
+       .andExpect(jsonPath("$.id").value(id.toString()))
+       .andExpect(jsonPath("$.totalMinor").value(1990));
+  }
+  assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM restaurant_order_event WHERE order_id=?", Integer.class, id));
+  assertEquals(id, jdbc.queryForObject("SELECT consumed_order_id FROM contact_verification WHERE id=?", UUID.class, challenge));
  }
  @Test void independentCustomerAndStaffEmailCombinationsCreateTransactionalJobs()throws Exception{
   for(boolean customer:List.of(false,true))for(boolean staff:List.of(false,true)){

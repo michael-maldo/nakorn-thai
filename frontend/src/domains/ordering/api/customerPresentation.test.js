@@ -111,3 +111,15 @@ test('multiple options use independent checkboxes and keep selected choices remo
   assert.deepEqual(selections, [{ optionId: 'o1', quantity: 1 }]);
   assert.equal(inputs()[2].props.disabled, false);
 });
+
+test('customer totals disclose the stored holiday rate and amounts and keep historical orders readable', async () => {
+  const { default: FinancialSummary } = await server.ssrLoadModule('/src/domains/ordering/components/FinancialSummary.jsx');
+  const holiday = renderToStaticMarkup(createElement(FinancialSummary, {
+    totalMinor: 9833,
+    financialSnapshot: { baseTotalMinor: 8550, holidayName: 'Christmas Day', holidaySurchargePercentage: 15, holidaySurchargeMinor: 1283 },
+  }));
+  for (const text of ['Christmas Day surcharge (15.00%)', '$85.50', '$12.83', '$98.33']) assert.ok(holiday.includes(text));
+  const historical = renderToStaticMarkup(createElement(FinancialSummary, { totalMinor: 8550 }));
+  assert.ok(historical.includes('$85.50'));
+  assert.doesNotMatch(historical, /surcharge|NaN/);
+});
