@@ -54,3 +54,8 @@
 }
 /* Checkout already exposes the cart summary; avoid a competing fixed cart action. */
 .customer-checkout ~ .cart-dock { display: none; }
+
+.financial-summary p { display: flex; justify-content: space-between; align-items: baseline; gap: .75rem; }
+.financial-summary p > :last-child { flex-shrink: 0; }
+.checkout-details .checkout-quote-confirm { display: flex; flex-direction: row; align-items: center; gap: .6rem; min-height: 44px; }
+.customer-checkout .checkout-quote-confirm input[type=checkbox] { width: auto; flex: none; }

@@ -17,18 +17,18 @@ export default function PaymentForm({ order, receipt }) {
     setPayment(current=>current?{...current,paid:!!order.paidAt,paymentReviewRequired:order.paymentReviewRequired,refundStatus:order.refundStatus}:current);
   },[order.paidAt,order.paymentReviewRequired,order.refundStatus]);
   useEffect(()=>{
-    if(order.paymentMethod==='PAY_AT_RESTAURANT'||!unpaid)return;
+    if(order.paymentMethod!=='PAYPAL'||!unpaid)return;
     return observeOptions(signal=>paymentRequest('/api/payments/options',{signal}),data=>{setOptions(data);setOptionsError('');},e=>{setOptions({});setOptionsError(e.message);});
   },[order.paymentMethod,unpaid]);
   useEffect(()=>{
-    if(order.paymentMethod==='PAY_AT_RESTAURANT'||!unpaid){setBusy(false);setFinished(true);return;}
+    if(order.paymentMethod!=='PAYPAL'||!unpaid){setBusy(false);setFinished(true);return;}
     const controller=new AbortController();let timer,stopped=false,attempt=0;
     async function check(){
       setBusy(true);setError('');
       try{
-        const result=await paymentRequest(`/api/payments/${order.id}${order.paymentMethod==='PAYPAL'?'/check':''}`,{receipt,body:order.paymentMethod==='PAYPAL'?{}:{method:'PAYID'},signal:AbortSignal.any([controller.signal,AbortSignal.timeout(15000)])});
+        const result=await paymentRequest(`/api/payments/${order.id}/check`,{receipt,body:{},signal:AbortSignal.any([controller.signal,AbortSignal.timeout(15000)])});
         if(stopped)return;setPayment(result);
-        if(order.paymentMethod!=='PAYPAL'||result.paid||result.paymentReviewRequired||result.refundStatus&&result.refundStatus!=='NONE'||resumableApproval(result)||result.canStartPayment===true){setFinished(true);return;}
+        if(result.paid||result.paymentReviewRequired||result.refundStatus&&result.refundStatus!=='NONE'||resumableApproval(result)||result.canStartPayment===true){setFinished(true);return;}
       }catch(e){if(stopped)return;setError(e.status===404?'Tracking access is unavailable. Recover your order tracking below.':'We could not reach the payment service. Your order is saved.');if([401,403,404].includes(e.status)){setFinished(true);return;}}
       finally{if(!stopped)setBusy(false);}
       attempt++;
@@ -56,23 +56,19 @@ export default function PaymentForm({ order, receipt }) {
   }
   if(order.paymentMethod==='PAY_AT_RESTAURANT')return <section className="payment-status" aria-label="Order payment">
     <h3>{order.paidAt?'Payment recorded':closed?'Order closed':'Payment due at pickup'}</h3>
-    <p>{order.paidAt?'Your payment has been recorded.':closed?'Contact the restaurant if you have a payment question.':'Pay at the restaurant when collecting.'}</p>
+    <p>{order.paidAt?`Payment recorded for ${money(order.totalMinor)}.`:closed?'Contact the restaurant if you have a payment question.':`Pay ${money(order.totalMinor)} at the restaurant when collecting.`}</p>
     {order.refundStatus&&order.refundStatus!=='NONE'&&<p>Refund status: {order.refundStatus.replaceAll('_',' ')}. Contact the restaurant for help.</p>}
   </section>;
-  if(order.paymentMethod==='PAYID')return <section className="payment-status" aria-label="Order payment"><h3>PayID bank transfer</h3>
-    {order.paidAt?<p role="status">Payment received: {money(order.totalMinor)}.</p>:<>
-      {error&&<p role="alert">{error}</p>}
-      {optionsError&&<p role="alert">{optionsError}</p>}
-      {order.paymentReviewRequired&&<p>Contact the restaurant before making another transfer.</p>}
-      {options.payid&&payment?.payid&&!closed&&!order.paymentReviewRequired&&<div><p>PayID: <strong>{payment.payid}</strong></p><p>Account name: {payment.accountName}</p><p>Amount: {money(payment.totalMinor)} AUD</p><p>Bank reference: {payment.reference}</p><p>Verify the recipient name shown in your banking app before transferring. Include this reference. Your order remains awaiting payment confirmation until staff checks the restaurant bank account.</p></div>}
-      {!closed&&<button type="button" disabled={busy||!options.payid} onClick={()=>setRevision(n=>n+1)}>Refresh PayID instructions</button>}
-    </>}
-    {order.refundStatus&&order.refundStatus!=='NONE'&&<p>Refund status: {order.refundStatus.replaceAll('_',' ')}. Contact the restaurant for help.</p>}
+  if(order.paymentMethod!=='PAYPAL')return <section className="payment-status" aria-label="Order payment">
+    <h3>Payment information</h3>
+    <p>{order.paidAt ? `Payment recorded for ${money(order.totalMinor)}.` : 'Contact the restaurant with your order reference for payment help.'}</p>
+    {order.refundStatus&&order.refundStatus!=='NONE'&&<p>Refund status: {order.refundStatus.replaceAll('_',' ')}.</p>}
   </section>;
   const view=paypalView(order,options.paypal===true?payment:{...payment,canResumeApproval:false,canStartPayment:false},{busy,finished});
   const headings={paid:'Payment successful',checking:'Confirming your payment…',approval:'Payment not completed',delayed:"We're still checking your payment",review:'Your payment needs a review',refund:'Payment update',closed:'Order closed'};
   return <section className={`payment-status payment-status-${view}`} aria-label="Order payment" aria-busy={busy}>
     <p className="checkout-eyebrow">PayPal</p><h3 role="status">{headings[view]}</h3>
+    <p>Order total {money(order.totalMinor)} AUD</p>
     {view==='paid'&&<p>{order.status==='NEW'?'Your payment has been confirmed. Your order is awaiting restaurant confirmation.':'Your payment has been confirmed. See your current pickup status below.'}</p>}
     {view==='checking'&&<p>We’re confirming the result securely. Please don’t pay again.</p>}
     {view==='approval'&&<><p>{returnMode==='cancel'?'You cancelled PayPal approval. Your order is saved. You can continue when you’re ready.':'Your order is saved. Continue to PayPal to approve your payment.'}</p><button type="button" className="button button-primary" disabled={busy} onClick={continuePayment}>Continue to PayPal</button></>}

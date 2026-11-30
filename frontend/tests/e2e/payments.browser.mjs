@@ -46,10 +46,10 @@ const click = async text => {
 function fixture() {
  window.paymentTestDocument=String(Math.random());
  window.requests=[];window.verificationUnavailable=false;window.verificationError='';window.paymentError='';window.paid=false;window.created=null;
- const menu={id:'c',slug:'pickup',name:'Pickup',availability:{available:true},categories:[],items:[{id:'d',name:'Curry',available:true,variations:[{id:'v',name:'Standard',priceMinor:1990,available:true}],optionGroups:[]}]};
+ const menu={id:'c',slug:'pickup',name:'Pickup',availability:{available:true},categories:[],items:[{id:'d',name:'Curry',available:true,variations:[{id:'v',name:'Standard',priceMinor:8550,available:true}],optionGroups:[]}]};
  if(!sessionStorage.getItem('payment-test-initialized')){
   sessionStorage.clear();sessionStorage.setItem('payment-test-initialized','yes');
-  sessionStorage.setItem('nakorn-pickup-cart',JSON.stringify({version:2,lines:[{collectionId:'c',collectionSlug:'pickup',collectionName:'Pickup',dishId:'d',dishName:'Curry',variationId:'v',variationName:'Standard',basePriceMinor:1990,unitPriceMinor:1990,selectedOptions:[],quantity:1}]}));
+  sessionStorage.setItem('nakorn-pickup-cart',JSON.stringify({version:2,lines:[{collectionId:'c',collectionSlug:'pickup',collectionName:'Pickup',dishId:'d',dishName:'Curry',variationId:'v',variationName:'Standard',basePriceMinor:8550,unitPriceMinor:8550,selectedOptions:[],quantity:1}]}));
  }
  window.created=JSON.parse(sessionStorage.getItem('payment-test-order')||'null');
  window.paid=!!window.created?.paidAt;
@@ -76,8 +76,26 @@ function fixture() {
    if(window.verificationError)return Response.json({message:window.verificationError},{status:400});
    return Response.json({id:'challenge',verified:true,expiresAt:new Date(Date.now()+600000).toISOString()});
   }
+  if(url==='/api/orders/quote'){
+   const quantity=JSON.parse(options.body).items[0].quantity;
+   const ordinary=sessionStorage.getItem('payment-test-ordinary')==='yes';
+   const changes=window.quoteChanged===true;
+   const financialSnapshot={baseTotalMinor:quantity===2?17100:8550,holidayName:ordinary?null:'Christmas Day',
+    holidaySurchargeMinor:ordinary?0:quantity===2?2565:changes?1710:1283,holidaySurchargePercentage:ordinary?0:changes?20:15};
+   const totalMinor=ordinary?8550:quantity===2?19665:changes?10260:9833;
+   const expiresAt=new Date(Date.now()+(window.expireQuote?1200:300000)).toISOString();
+   window.expireQuote=false;
+   if(window.holdQuote){window.holdQuote=false;await new Promise(resolve=>window.releaseQuote=resolve);}
+   return Response.json({currency:'AUD',totalMinor,financialSnapshot,expiresAt,quotationToken:ordinary?null:changes?'new-holiday-token':'holiday-token'});
+  }
   if(url==='/api/orders'&&options.method==='POST'){
-   const body=JSON.parse(options.body);window.created={...body,id:body.requestId,reference:'ABC123',totalMinor:1990,status:'NEW',paidAt:null,refundStatus:'NONE',paymentReviewRequired:false,items:[{dishName:'Curry',variationName:'Standard',quantity:1,unitPriceMinor:1990,selectedOptions:[]}]};
+   const body=JSON.parse(options.body);
+   if(window.rejectQuote){window.rejectQuote=false;window.quoteChanged=true;return Response.json({code:'QUOTATION_STALE',message:'Confirm a fresh quotation.'},{status:409});}
+   const ordinary=body.quotationToken===null;
+   const financialSnapshot={baseTotalMinor:8550,holidayName:ordinary?null:'Christmas Day',
+    holidaySurchargeMinor:ordinary?0:body.quotationToken==='new-holiday-token'?1710:1283,
+    holidaySurchargePercentage:ordinary?0:body.quotationToken==='new-holiday-token'?20:15};
+   window.created={...body,id:body.requestId,reference:'ABC123',totalMinor:ordinary?8550:body.quotationToken==='new-holiday-token'?10260:9833,financialSnapshot,status:'NEW',paidAt:null,refundStatus:'NONE',paymentReviewRequired:false,items:[{dishName:'Curry',variationName:'Standard',quantity:1,unitPriceMinor:8550,selectedOptions:[]}]};
    sessionStorage.setItem('payment-test-order',JSON.stringify(window.created));if(window.holdOrder)await new Promise(resolve=>window.releaseOrder=resolve);return Response.json(window.created);
   }
   if(url.startsWith('/api/staff/payments/')&&url.endsWith('/payid-confirm')){
@@ -91,7 +109,7 @@ function fixture() {
    if(window.paymentError)return Response.json({message:window.paymentError},{status:502});
    const method=window.created.paymentMethod;
    if(method==='PAYPAL'&&!url.endsWith('/check')&&window.setupError)return Response.json({message:'Unavailable'},{status:502});
-   return Response.json({method,status:window.paid?'PAID':'PENDING',paid:window.paid,totalMinor:1990,currency:'AUD',canResumeApproval:window.checkMode==='approval'&&!window.paid&&!window.created.paymentReviewRequired,canStartPayment:window.checkMode==='not-started'&&!window.paid&&!window.created.paymentReviewRequired,financialStatus:window.paid?'CAPTURED':'UNCONFIRMED',refundStatus:window.created.refundStatus||'NONE',paymentReviewRequired:window.created.paymentReviewRequired,approvalUrl:method==='PAYPAL'?'https://www.sandbox.paypal.com/checkoutnow?token=PP':null,payid:method==='PAYID'?'merchant@example.com':null,accountName:'Test Restaurant',reference:window.created.id});
+   return Response.json({method,status:window.paid?'PAID':'PENDING',paid:window.paid,totalMinor:window.created.totalMinor,currency:'AUD',canResumeApproval:window.checkMode==='approval'&&!window.paid&&!window.created.paymentReviewRequired,canStartPayment:window.checkMode==='not-started'&&!window.paid&&!window.created.paymentReviewRequired,financialStatus:window.paid?'CAPTURED':'UNCONFIRMED',refundStatus:window.created.refundStatus||'NONE',paymentReviewRequired:window.created.paymentReviewRequired,approvalUrl:method==='PAYPAL'?'https://www.sandbox.paypal.com/checkoutnow?token=PP':null,payid:method==='PAYID'?'merchant@example.com':null,accountName:'Test Restaurant',reference:window.created.id});
   }
   throw new Error('Unexpected API: '+url);
  };
@@ -99,6 +117,12 @@ function fixture() {
 const input=async(selector,value)=>{
  await evaluate(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,${JSON.stringify(value)});el.dispatchEvent(new Event('input',{bubbles:true}));})()`);
 };
+
+async function confirmQuote(){
+ const checkbox='.checkout-quote-confirm input';
+ await waitFor(`document.querySelector('${checkbox}')&&!document.querySelector('${checkbox}').disabled`);
+ await evaluate(`document.querySelector('${checkbox}').click()`);
+}
 
 async function reload(){
  const previous=await evaluate('window.paymentTestDocument');await send('Page.reload');await waitFor(`window.paymentTestDocument!==${JSON.stringify(previous)}&&!!window.paymentTestDocument`);
@@ -122,7 +146,7 @@ try{
  await send('Page.addScriptToEvaluateOnNewDocument',{source:`window.staffSessionFixture=(${staffSessionFixture.toString()});(${fixture.toString()})()`});
  await send('Page.navigate',{url:`${base}#/checkout`});
  await waitFor("document.querySelector('input[value=PAYPAL]')");
- assert.equal(await evaluate("!!document.querySelector('input[value=PAYID]')"),true);
+ assert.equal(await evaluate("!!document.querySelector('input[value=PAYID]')"),false);
  const savedCart=await evaluate("sessionStorage.getItem('nakorn-pickup-cart')");
  await input('[autocomplete=name]','Guest');await input('[autocomplete=tel]','0412345678');
  await evaluate("document.querySelector('input[value=PAYPAL]').click()");
@@ -146,6 +170,7 @@ try{
  await input('[autocomplete=one-time-code]','123456');await click('Verify code');await waitFor("document.body.innerText.includes('Verified')");
  await input('[autocomplete=email]','Guest@example.test');
  await responsive('checkout');
+ await confirmQuote();
 
  // Synchronous duplicate submits share one request ID, one setup and one handoff.
  await evaluate("document.querySelector('form').requestSubmit();document.querySelector('form').requestSubmit()");
@@ -155,7 +180,7 @@ try{
  const writes=lastCheckout.requests;
  assert.equal(writes.filter(r=>r.url==='/api/orders'&&r.body).length,1);
  const submission=writes.find(r=>r.url==='/api/orders'&&r.body).body;
- assert.equal(submission.paymentMethod,'PAYPAL');assert.equal(submission.phoneVerificationId,'challenge');assert.equal(submission.email,'Guest@example.test');
+ assert.equal(submission.quotationToken,'holiday-token');assert.equal(submission.paymentMethod,'PAYPAL');assert.equal(submission.phoneVerificationId,'challenge');assert.equal(submission.email,'Guest@example.test');
  assert.equal(writes.filter(r=>r.url===`/api/payments/${submission.requestId}`).length,1);
  const savedReceipt=lastCheckout.receipt;assert.equal(savedReceipt.trackingToken.length,64);
  const providerParameters='token=4D100105X1957711S&PayerID=3AEHFAN7TUYQ6';
@@ -187,6 +212,8 @@ try{
  await reload();await waitFor("document.body.innerText.includes('Payment successful')");
  assert.ok((await evaluate('document.body.innerText')).includes('Your order is awaiting restaurant confirmation.'));
  assert.equal(await evaluate("window.requests.some(r=>r.url.startsWith('/api/payments/'))"),false);
+ await waitFor("document.querySelector('.payment-status').innerText.includes('$98.33')");
+ for(const amount of ['Christmas Day surcharge (15.00%)','$85.50','$12.83','$98.33'])assert.ok((await evaluate('document.querySelector(".financial-summary").innerText')).includes(amount));
  await responsive('receipt');
  // Real restaurant status takes precedence over the initial awaiting-confirmation copy.
  await evaluate("window.created.status='ACCEPTED';sessionStorage.setItem('payment-test-order',JSON.stringify(window.created))");
@@ -236,7 +263,7 @@ try{
  await evaluate(`sessionStorage.setItem('nakorn-pickup-cart',${JSON.stringify(savedCart)});sessionStorage.removeItem('payment-test-order');sessionStorage.setItem('payment-test-setup-error','true');sessionStorage.setItem('payment-test-no-verification','true')`);
  await send('Page.navigate',{url:`${base}?case=setup-failed#/checkout`});await waitFor("document.querySelector('input[value=PAYPAL]')");
  await input('[autocomplete=name]','Guest');await input('[autocomplete=tel]','0412345678');await evaluate("document.querySelector('input[value=PAYPAL]').click()");
- await click('Continue to PayPal');await waitFor("document.body.innerText.includes(\"We're still checking your payment\")");
+ await confirmQuote();await click('Continue to PayPal');await waitFor("document.body.innerText.includes(\"We're still checking your payment\")");
  const failedReceipt=await evaluate("JSON.parse(sessionStorage.getItem('nakorn-pickup-receipt'))");
  assert.equal(await evaluate(`window.requests.filter(r=>r.url==='/api/payments/${failedReceipt.requestId}').length`),1);
  assert.equal(approvalNavigations.length,2);
@@ -249,29 +276,57 @@ try{
  assert.equal(lastCheckout.requests.filter(r=>r.url===`/api/payments/${failedReceipt.requestId}`).length,1);
  await send('Page.navigate',{url:`${base}?case=reset-after-retry#/order-confirmation`});await waitFor("document.querySelector('h1')?.textContent==='Your pickup order'");
  await evaluate("sessionStorage.removeItem('payment-test-mode');sessionStorage.removeItem('payment-test-setup-error');sessionStorage.removeItem('payment-test-no-verification');sessionStorage.removeItem('payment-test-fast-checks')");
- for(const method of ['PAYID','PAY_AT_RESTAURANT']){
-  await evaluate(`sessionStorage.setItem('nakorn-pickup-cart',${JSON.stringify(savedCart)});sessionStorage.removeItem('payment-test-order');sessionStorage.removeItem('nakorn-pickup-receipt')`);
-  await send('Page.navigate',{url:`${base}?paymentCase=${method}#/checkout`});await waitFor("document.querySelector('input[value=PAYID]')");
-  await input('[autocomplete=name]','Guest');await input('[autocomplete=tel]','0412345678');
-  await evaluate(`document.querySelector('input[value=${method}]').click()`);
-  await click('Send verification code');await waitFor("document.querySelector('[autocomplete=one-time-code]')");
-  await input('[autocomplete=one-time-code]','123456');await click('Verify code');await waitFor("document.body.innerText.includes('Verified')");
-  await click('Place pickup order');
-  await waitFor(method==='PAYID'?"document.body.innerText.includes('merchant@example.com')":"document.body.innerText.includes('Pay at the restaurant when collecting.')");
-  assert.equal(await evaluate("window.requests.find(r=>r.url==='/api/orders'&&r.body).body.paymentMethod"),method);
-  if(method==='PAYID'){
-   const text=await evaluate('document.body.innerText');
-   for(const expected of ['Test Restaurant','$19.90 AUD','Bank reference:','Verify the recipient','awaiting payment confirmation'])assert.ok(text.includes(expected),expected);
-   assert.equal(await evaluate("Array.from(document.querySelectorAll('button')).some(b=>/I paid|Confirm bank receipt/i.test(b.textContent))"),false);
-   await reload();await waitFor("document.body.innerText.includes('merchant@example.com')");
-  }
- }
+ // Ordinary ordering also accepts an authoritative unsigned quote.
+ await evaluate(`sessionStorage.setItem('nakorn-pickup-cart',${JSON.stringify(savedCart)});sessionStorage.removeItem('payment-test-order');sessionStorage.removeItem('nakorn-pickup-receipt');sessionStorage.setItem('payment-test-ordinary','yes')`);
+ await send('Page.navigate',{url:`${base}?paymentCase=ordinary#/checkout`});await waitFor("document.querySelector('input[value=PAY_AT_RESTAURANT]')");
+ await input('[autocomplete=name]','Guest');await input('[autocomplete=tel]','0412345678');
+ await click('Send verification code');await waitFor("document.querySelector('[autocomplete=one-time-code]')");
+ await input('[autocomplete=one-time-code]','123456');await click('Verify code');await waitFor("document.body.innerText.includes('Verified')");
+ await confirmQuote();await click('Place pickup order');
+ await waitFor("document.body.innerText.includes('Pay $85.50 at the restaurant when collecting.')");
+ const ordinary=await evaluate("window.requests.find(r=>r.url==='/api/orders'&&r.body).body");
+ assert.equal(ordinary.paymentMethod,'PAY_AT_RESTAURANT');
+ assert.equal(ordinary.quotationToken,null);
+ await evaluate("sessionStorage.removeItem('payment-test-ordinary')");
+
+ // A delayed cart quotation must not overwrite a newer quantity, including after checkout navigation.
+ await evaluate(`sessionStorage.setItem('nakorn-pickup-cart',${JSON.stringify(savedCart)});sessionStorage.removeItem('payment-test-order');sessionStorage.removeItem('nakorn-pickup-receipt');sessionStorage.setItem('payment-test-no-verification','true')`);
+ await send('Page.navigate',{url:`${base}?case=quotes#/menu`});
+ await waitFor("document.querySelector('.cart-dock button')");
+ await evaluate("window.holdQuote=true;document.querySelector('.cart-dock button').click()");
+ await waitFor('window.releaseQuote');
+ await evaluate("document.querySelector('[aria-label=\"Increase quantity\"]').click()");
+ await waitFor("document.querySelector('.cart-dialog').innerText.includes('$196.65')");
+ await evaluate("window.releaseQuote()");
+ await waitFor("document.querySelector('.cart-dialog').innerText.includes('$196.65')");
+ await evaluate("document.querySelector('[aria-label=\"Decrease quantity\"]').click()");
+ await waitFor("document.querySelector('.cart-dialog').innerText.includes('$98.33')");
+ await evaluate(`window.expireQuote=true;document.querySelector('.cart-dialog a[href="#/checkout"]').click()`);
+ await waitFor("document.querySelector('h1')?.textContent==='Pickup checkout'");
+ await input('[autocomplete=name]','Guest');await input('[autocomplete=tel]','0412345678');
+ await confirmQuote();
+ await waitFor("document.body.innerText.includes('This quotation expired.')");
+ assert.equal(await evaluate("document.querySelector('.checkout-submit').disabled"),true);
+ await click('Request a new quote');
+ await waitFor("document.querySelector('.checkout-summary').innerText.includes('$98.33')");
+ assert.equal(await evaluate("document.querySelector('.checkout-quote-confirm input').checked"),false);
+ await confirmQuote();await evaluate('window.rejectQuote=true');await click('Place pickup order');
+ await waitFor("document.querySelector('.checkout-summary').innerText.includes('$102.60')");
+ assert.equal(await evaluate("document.querySelector('.checkout-quote-confirm input').checked"),false);
+ assert.equal(await evaluate("document.querySelector('.checkout-submit').disabled"),true);
+ assert.equal(await evaluate("window.requests.filter(r=>r.url==='/api/orders'&&r.body).length"),1);
+ await confirmQuote();await click('Place pickup order');
+ await waitFor("document.body.innerText.includes('Pay $102.60 at the restaurant when collecting.')");
+ const attempts=await evaluate("window.requests.filter(r=>r.url==='/api/orders'&&r.body).map(r=>r.body)");
+ assert.equal(attempts.length,2);
+ assert.notEqual(attempts[0].requestId,attempts[1].requestId);
+ assert.equal(attempts[1].quotationToken,'new-holiday-token');
 
  // Leaving during a slow order response keeps the original saved submission.
  await evaluate(`sessionStorage.setItem('nakorn-pickup-cart',${JSON.stringify(savedCart)});sessionStorage.removeItem('nakorn-pickup-receipt');sessionStorage.removeItem('payment-test-order');sessionStorage.setItem('payment-test-no-verification','true')`);
  await send('Page.navigate',{url:`${base}?case=back-during-submit#/checkout`});await waitFor("document.querySelector('[autocomplete=name]')");
  await input('[autocomplete=name]','Guest');await input('[autocomplete=tel]','0412345678');await evaluate('window.holdOrder=true');
- await click('Place pickup order');await waitFor('window.releaseOrder');
+ await confirmQuote();await click('Place pickup order');await waitFor('window.releaseOrder');
  const interrupted=await evaluate("JSON.parse(sessionStorage.getItem('nakorn-pending-pickup'))");
  await evaluate("window.location.hash='/menu'");await waitFor("document.querySelector('h1')?.textContent==='Our menu'");
  await evaluate('window.releaseOrder()');await new Promise(resolve=>setTimeout(resolve,100));
@@ -300,5 +355,5 @@ try{
  await click('Review payment and refund obligations');
  await waitFor("document.querySelector('[aria-label=\"Payment and refund review\"]').innerText.includes('REQUIRED')");
  assert.equal(await evaluate("document.querySelector('[aria-label=\"Payment and refund review\"]').innerText.includes('PROVIDER_UNAVAILABLE')"),true);
- assert.deepEqual(errors,[]);console.log('PASS: customer payment UX, intercepted automatic redirect, duplicate submission, callback routing, bounded verification, uncertainty/recovery, captured and reviewed states, missing receipt, PayID/cash, staff safeguards and responsive layouts.');
+ assert.deepEqual(errors,[]);console.log('PASS: customer payment UX, intercepted automatic redirect, duplicate submission, callback routing, bounded verification, uncertainty/recovery, captured and reviewed states, missing receipt, unsigned checkout, quote expiry and reconfirmation, cart response races, staff regression checks and responsive layouts.');
 }finally{await send('Page.close').catch(()=>{});ws.close();}

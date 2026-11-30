@@ -45,6 +45,11 @@ function fixture(expectedToken){
  window.fetch=async(url,options={})=>{
   if(!String(url).startsWith('/api'))return realFetch(url,options);
   window.requests.push({url,headers:options.headers,body:options.body?JSON.parse(options.body):null});
+  if(url==='/api/order-tracking'&&window.holidayTracking&&options.headers?.['X-Order-View-Token']===expectedToken){
+   return Response.json({reference:'ABCD1234',status:window.liveStatus,totalMinor:9833,currency:'AUD',fulfilment:'PICKUP',
+    financialSnapshot:{baseTotalMinor:8550,holidayName:'Christmas Day',holidaySurchargePercentage:15,holidaySurchargeMinor:1283},
+    items:[{name:'Green Curry',variation:'Family size',quantity:1,unitPriceMinor:8550,lineTotalMinor:8550,options:[]}]});
+  }
   if(url==='/api/order-tracking')return window.readOnlyExpired||options.headers?.['X-Order-View-Token']!==expectedToken?new Response(null,{status:404}):Response.json({reference:'ABCD1234',status:window.liveStatus,totalMinor:9920,currency:'AUD',fulfilment:'PICKUP',timezone:'Australia/Melbourne',estimatedReadyAt:'2030-10-07T07:45:00Z',updatedAt:'2030-10-07T07:05:00Z',customerInstructions:'Please pack sauces separately.',items:[{name:'Green Curry',variation:'Chicken',quantity:2,unitPriceMinor:2640,lineTotalMinor:5280,options:[{groupName:'Extras',name:'Extra vegetables',quantity:1,priceDeltaMinor:250}]},{name:'Pad Thai',variation:'Prawns',quantity:1,unitPriceMinor:3290,lineTotalMinor:3290,options:[{groupName:'Extras',name:'Extra prawns',quantity:2,priceDeltaMinor:300}]},{name:'Jasmine Rice',variation:'Large',quantity:3,unitPriceMinor:450,lineTotalMinor:1350,options:[]}]});
   if(url.endsWith('/csrf'))return Response.json({headerName:'X-CSRF-TOKEN',token:'test'});
   if(url==='/api/identity/refresh')return window.staff?Response.json(identity()):new Response(null,{status:401});
@@ -67,14 +72,14 @@ try{
  const id='abcd1234-0000-4000-8000-000000000001';
  await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
  await send('Page.navigate',{url:`${base}${link.hash}`});
- await waitFor("document.body.innerText.includes('Order total: AUD 99.20')");
+ await waitFor("document.querySelector('.financial-summary')?.innerText.includes('$99.20')");
  assert.equal(await evaluate("window.requests.filter(r=>r.url.startsWith('/api/order-verification/')).length"),0);
  assert.equal(await evaluate(`window.requests.filter(r=>r.url==='/api/order-tracking').every(r=>r.headers['X-Order-View-Token']===${JSON.stringify(token)}&&!r.headers['X-Order-Token']&&!r.headers.Authorization)`),true);
  assert.equal(await evaluate('document.documentElement.scrollWidth<=innerWidth'),true);
  assert.equal(await evaluate("document.body.innerText.includes('Extra prawns × 2') && document.body.innerText.includes('AUD 6.00') && document.body.innerText.includes('Please pack sauces separately.')"),true);
  await evaluate("window.liveStatus='READY'");await waitFor("document.body.innerText.includes('ready for pickup at Nakorn Thai')");
  await evaluate("window.readOnlyExpired=true");await waitFor("document.body.innerText.includes('has expired or is invalid')");assert.equal(await evaluate("document.body.innerText.includes('Your order')"),false);
- await evaluate("window.readOnlyExpired=false");await send('Page.reload');await waitFor("document.body.innerText.includes('Order total: AUD 99.20')");
+ await evaluate("window.readOnlyExpired=false");await send('Page.reload');await waitFor("document.querySelector('.financial-summary')?.innerText.includes('$99.20')");
  assert.equal(await evaluate(`Object.values(sessionStorage).some(v=>v.includes(${JSON.stringify(token)}))`),false);
  assert.equal(await evaluate(`Object.values(localStorage).some(v=>v.includes(${JSON.stringify(token)}))`),false);
  await evaluate("location.hash='/track-order?t=bad'");await waitFor("document.body.innerText.includes('missing or invalid')");
@@ -84,9 +89,11 @@ try{
  await waitFor("document.querySelector('.tracking-page [role=alert]')?.textContent.includes('missing or invalid')");
  assert.equal(await evaluate("document.querySelector('.tracking-page form')"),null);
  assert.equal(await evaluate("requests.filter(r=>r.url==='/api/order-tracking').length"),reads);
- await evaluate(`location.hash=${JSON.stringify(link.hash)};window.liveStatus='CANCELLED'`);
+ await evaluate(`location.hash=${JSON.stringify(link.hash)};window.liveStatus='CANCELLED';window.holidayTracking=true`);
  await waitFor("document.body.innerText.includes('Your order has been cancelled.')");
  assert.equal(await evaluate("document.querySelector('.tracking-steps')"),null);
+ const holidaySummary=await evaluate("document.querySelector('.financial-summary').innerText");
+ for(const text of ['Christmas Day surcharge (15.00%)','$85.50','$12.83','$98.33'])assert.ok(holidaySummary.includes(text));
  await evaluate(`document.querySelector('.tracking-page a[href="#contact"]').click()`);
  await waitFor("location.hash==='#contact' && document.querySelector('#contact .contact-panel')");
 

@@ -45,7 +45,7 @@ public class QuotationController {
         var schedule = availability.schedule();
         if (!schedule.isOpen(now)) throw new RestaurantClosedException();
         var result = pricing.price(new OrderJpaEntity(), request.items(), now, schedule);
-        var token = quotations.issue(result.fingerprint());
+        var token = quotations.issue(result);
         var items = result.items().items().stream().map(item -> new Item(item.getVariationId(), item.getCollectionId(),
                 item.getDishName(), item.getVariationName(), item.getQuantity(), item.getUnitPriceMinor(),
                 item.getSelectedOptions().stream().map(option -> new Option(option.getOptionId(), option.getOptionName(),

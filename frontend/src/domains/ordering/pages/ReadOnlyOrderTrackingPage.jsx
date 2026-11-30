@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { getReadOnlyOrder } from '../api/orderApi';
 import OrderTrackingStatus from '../components/OrderTrackingStatus';
+import FinancialSummary from '../components/FinancialSummary.jsx';
 import TrackingLayout from '../components/TrackingLayout';
 import useTrackedOrder from '../hooks/useTrackedOrder';
 
@@ -28,7 +29,7 @@ export default function ReadOnlyOrderTrackingPage({ token }) {
           </li>)}</ul>}
           <p>Line total: {money(item.lineTotalMinor)}</p>
         </article>)}
-        <p><strong>Order total: {money(order.totalMinor)}</strong></p>
+        <FinancialSummary {...order} />
         {order.customerInstructions && <><h3>Your instructions</h3><p className="tracking-instructions">{order.customerInstructions}</p></>}
       </section>
     </>}

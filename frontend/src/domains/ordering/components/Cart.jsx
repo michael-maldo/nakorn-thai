@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useCart } from '../model/CartContext';
 import { cartTotal, money } from '../model/cartReducer';
+import FinancialSummary from './FinancialSummary.jsx';
+import useCartQuotation from '../hooks/useCartQuotation.js';
 import CheckoutSummary from './CheckoutSummary';
 
 function QuantityInput({ quantity, onCommit }) {
@@ -78,8 +80,16 @@ function QuantityInput({ quantity, onCommit }) {
 
 
 
-export default function Cart({ checkoutEnabled = true }) {
+export default function Cart({ checkoutEnabled = true, open = true }) {
   const { cart, dispatch } = useCart();
+  const { quotation, quoteError, refreshQuotation } = useCartQuotation(cart, checkoutEnabled && open);
+  const [expired, setExpired] = useState(null);
+  useEffect(() => {
+    if (!quotation) return;
+    const timer = setTimeout(() => setExpired(quotation), Math.max(0, Date.parse(quotation.expiresAt) - Date.now()));
+    return () => clearTimeout(timer);
+  }, [quotation]);
+  const currentQuote = quotation && expired !== quotation ? quotation : null;
   return <section className="order-panel" aria-label="Your pickup order">
     <h2>Your pickup order</h2>
     {!cart.length ? <p>Your cart is empty. Add a dish to get started.</p> : <>
@@ -100,7 +110,11 @@ export default function Cart({ checkoutEnabled = true }) {
         <strong>{money(line.unitPriceMinor * line.quantity)}</strong>
         <button type="button" onClick={() => dispatch({ type: 'remove', id: line.key })}>Remove</button>
       </div>)}
-      <p className="order-total">Total: {money(cartTotal(cart))}</p>
+      <div aria-live="polite">{currentQuote ? <FinancialSummary {...currentQuote} /> : <>
+        <p>Estimated subtotal {money(cartTotal(cart))}</p>
+        {checkoutEnabled && <p>{quoteError || (quotation ? 'This quotation expired.' : 'Checking current prices…')}</p>}
+        {checkoutEnabled && (quotation || quoteError) && <button type="button" onClick={refreshQuotation}>Request a new quote</button>}
+      </>}</div>
       {checkoutEnabled && <a className="button button-primary" href="#/checkout">{cart.some((line) => line.issue) ? 'Review cart at checkout' : 'Checkout for pickup'}</a>}
     </>}
   </section>;

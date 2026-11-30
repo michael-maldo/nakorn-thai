@@ -279,3 +279,37 @@ test('a second 401 ends the existing authentication retry instead of replaying r
   await assert.rejects(changeOrderStatus('id', statusCommand, authorization), error => error.status === 401);
   assert.equal(writes, 2); assert.equal(refreshes, 1);
 });
+
+test('ordinary checkout accepts a successful unsigned authoritative quote and preserves CSRF', async () => {
+  const { quoteOrder } = await import('./publicOrderWrites.js');
+  const quotation = {
+    currency: 'AUD', totalMinor: 8550, expiresAt: '2030-01-01T00:00:00Z', quotationToken: null,
+    financialSnapshot: { baseTotalMinor: 8550, holidaySurchargeMinor: 0, holidaySurchargePercentage: 0 },
+  };
+  const signal = new AbortController().signal;
+  globalThis.fetch = async (url, options) => {
+    assert.equal(options.signal, signal);
+    assert.equal(options.credentials, 'same-origin');
+    assert.equal(options.cache, 'no-store');
+    if (url.endsWith('/csrf')) return Response.json({ headerName: 'X-CSRF-TOKEN', token: 'token' });
+    assert.equal(url, '/api/orders/quote');
+    assert.equal(options.headers['X-CSRF-TOKEN'], 'token');
+    assert.deepEqual(JSON.parse(options.body), { items: [{ quantity: 1 }] });
+    return Response.json(quotation);
+  };
+  assert.deepEqual(await quoteOrder([{ quantity: 1 }], signal), quotation);
+  quotation.totalMinor = 9833;
+  quotation.financialSnapshot.holidaySurchargeMinor = 1283;
+  await assert.rejects(quoteOrder([{ quantity: 1 }], signal), /invalid quotation/);
+});
+
+test('quotation outages stay errors and submission preserves quotation conflict codes', async () => {
+  const { quoteOrder } = await import('./publicOrderWrites.js');
+  globalThis.fetch = async url => {
+    if (url.endsWith('/csrf')) return Response.json({ headerName: 'X-CSRF-TOKEN', token: 'token' });
+    return url.endsWith('/quote') ? Response.json({ message: 'Quotation service unavailable' }, { status: 503 })
+      : Response.json({ code: 'QUOTATION_STALE', message: 'Obtain a new quote' }, { status: 409 });
+  };
+  await assert.rejects(quoteOrder([]), error => error.status === 503);
+  await assert.rejects(submitOrder({ quotationToken: 'previous' }), error => error.code === 'QUOTATION_STALE');
+});
