@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+<LinearLayout android:id="@+id/smtpServerBlock" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+<TextView android:id="@+id/smtpStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingBottom="12dp"/>
+<com.google.android.material.textfield.TextInputLayout android:id="@+id/smtpHostInput" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="8dp" android:hint="@string/smtp_host">
+<com.google.android.material.textfield.TextInputEditText android:id="@+id/smtpHost" android:layout_width="match_parent" android:layout_height="wrap_content"
+android:minHeight="56dp" android:maxLength="500" android:singleLine="true" android:inputType="textUri"
+android:saveEnabled="false" android:importantForAutofill="no" android:imeOptions="actionNext"/>
+</com.google.android.material.textfield.TextInputLayout>
+<com.google.android.material.textfield.TextInputLayout android:id="@+id/smtpPortInput" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="8dp" android:hint="@string/smtp_port">
+<com.google.android.material.textfield.TextInputEditText android:id="@+id/smtpPort" android:layout_width="match_parent" android:layout_height="wrap_content"
+android:minHeight="56dp" android:maxLength="500" android:singleLine="true" android:inputType="number"
+android:saveEnabled="false" android:importantForAutofill="no" android:imeOptions="actionNext"/>
+</com.google.android.material.textfield.TextInputLayout>
+<com.google.android.material.textfield.TextInputLayout android:id="@+id/smtpUsernameInput" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="8dp" android:hint="@string/smtp_username">
+<com.google.android.material.textfield.TextInputEditText android:id="@+id/smtpUsername" android:layout_width="match_parent" android:layout_height="wrap_content"
+android:minHeight="56dp" android:maxLength="500" android:singleLine="true" android:inputType="textVisiblePassword"
+android:saveEnabled="false" android:importantForAutofill="no" android:imeOptions="actionNext"/>
+</com.google.android.material.textfield.TextInputLayout>
+<com.google.android.material.textfield.TextInputLayout android:id="@+id/smtpFromInput" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="8dp" android:hint="@string/smtp_from">
+<com.google.android.material.textfield.TextInputEditText android:id="@+id/smtpFrom" android:layout_width="match_parent" android:layout_height="wrap_content"
+android:minHeight="56dp" android:maxLength="500" android:singleLine="true" android:inputType="textEmailAddress"
+android:saveEnabled="false" android:importantForAutofill="no" android:imeOptions="actionNext"/>
+</com.google.android.material.textfield.TextInputLayout>
+<com.google.android.material.checkbox.MaterialCheckBox android:id="@+id/smtpStarttls" android:layout_width="match_parent" android:layout_height="wrap_content"
+android:minHeight="48dp" android:text="@string/smtp_starttls" android:saveEnabled="false"/>
+<TextView android:id="@+id/smtpTlsSource" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+</LinearLayout>
+<LinearLayout android:id="@+id/smtpCredentialsBlock" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+<TextView android:id="@+id/smtpPasswordStatus" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+<TextView android:id="@+id/smtpEncryptionNotice" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/smtp_master_key"/>
+<com.google.android.material.button.MaterialButton android:id="@+id/smtpReplace" android:layout_width="wrap_content" android:layout_height="wrap_content"
+android:minHeight="48dp" android:text="@string/smtp_replace"/>
+<com.google.android.material.textfield.TextInputLayout android:id="@+id/smtpPasswordInput" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/smtp_password">
+<com.google.android.material.textfield.TextInputEditText android:id="@+id/smtpPassword" android:layout_width="match_parent" android:layout_height="wrap_content"
+android:minHeight="56dp" android:maxLength="4096" android:singleLine="true" android:inputType="textPassword" android:longClickable="false"
+android:saveEnabled="false" android:freezesText="false" android:importantForAutofill="noExcludeDescendants" android:importantForAccessibility="no" android:imeOptions="actionDone"/>
+</com.google.android.material.textfield.TextInputLayout>
+<com.google.android.material.checkbox.MaterialCheckBox android:id="@+id/smtpClear" android:layout_width="match_parent" android:layout_height="wrap_content"
+android:minHeight="48dp" android:text="@string/smtp_clear" android:saveEnabled="false"/>
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/smtp_password_help"/>
+</LinearLayout>
+<LinearLayout android:id="@+id/smtpDiagnosticsBlock" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/smtp_diagnostic_help"/>
+<TextView android:id="@+id/smtpDiagnosticDraftNotice" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/smtp_dirty_help" android:paddingVertical="8dp"/>
+<com.google.android.material.button.MaterialButton android:id="@+id/smtpTest" android:layout_width="wrap_content" android:layout_height="wrap_content"
+android:minHeight="48dp" android:text="@string/smtp_test"/>
+<com.google.android.material.textfield.TextInputLayout android:id="@+id/smtpRecipientInput" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="8dp" android:hint="@string/smtp_recipient">
+<com.google.android.material.textfield.TextInputEditText android:id="@+id/smtpRecipient" android:layout_width="match_parent" android:layout_height="wrap_content"
+android:minHeight="56dp" android:maxLength="254" android:singleLine="true" android:inputType="textEmailAddress"
+android:saveEnabled="false" android:importantForAutofill="no" android:imeOptions="actionNext"/>
+</com.google.android.material.textfield.TextInputLayout>
+<com.google.android.material.button.MaterialButton android:id="@+id/smtpSend" android:layout_width="wrap_content" android:layout_height="wrap_content"
+android:minHeight="48dp" android:text="@string/smtp_send"/>
+</LinearLayout>
+</LinearLayout>

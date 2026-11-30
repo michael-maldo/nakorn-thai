@@ -1,0 +1,35 @@
+<resources>
+<string name="pp_title">PayPal Settings</string>
+<string name="pp_subtitle">Payment gateway configuration</string>
+<string name="pp_admin">ADMIN only · Backend managed</string>
+<string name="pp_help">Configured, enabled and tested are separate states. Provider changes can disable checkout. Payment enablement remains in Business Settings.</string>
+<string name="pp_unsaved">Unsaved changes</string><string name="pp_save">Save changes</string>
+<string name="pp_cancel">Cancel changes</string><string name="pp_reload">Reload</string>
+<string name="pp_client_id">Client ID</string><string name="pp_secret">Replacement client secret</string>
+<string name="pp_replace">Replace client secret</string><string name="pp_clear">Explicitly clear client secret</string>
+<string name="pp_secret_help">Blank replacement preserves the saved secret. Explicit clearing suppresses environment fallback. Input is cleared after submission, backgrounding or rotation.</string>
+<string name="pp_return_url">Return URL (deployment managed)</string>
+<string name="pp_test">Test saved connection</string>
+<string name="pp_diagnostics_help">Uses saved configuration only. Contacts the selected PayPal environment to validate credentials. Does not create a payment. Save or cancel edits first.</string>
+<string name="pp_confirm_save_title">Save PayPal configuration?</string>
+<string name="pp_confirm_save_message">This updates provider configuration on the backend. Changes disable PayPal checkout until explicitly re-enabled in Business Settings. Switching to Live requires valid live configuration and successful testing. Clearing a secret suppresses its environment fallback. Pending PayPal orders can block these changes.</string>
+<string name="pp_confirm_test_title">Contact PayPal for diagnostics?</string>
+<string name="pp_confirm_test_message">The backend will contact the selected PayPal environment using saved credentials and record its validation result. No payment will be created. Proceed only for a backend and provider environment you are authorized to test.</string>
+<string name="pp_discard_title">Discard unsaved PayPal changes?</string>
+<string name="pp_discard_message">Stay to keep editing, or discard and continue. Secret input will be cleared.</string>
+<string name="pp_stay">Stay</string><string name="pp_continue">Continue</string>
+<string name="pp_discard">Discard and continue</string>
+<string name="pp_secret_status">Client secret: %1$s · Source: %2$s</string>
+<string name="pp_configured">Configured</string><string name="pp_not_configured">Not configured</string>
+<string name="pp_source_dashboard">Dashboard managed</string><string name="pp_source_environment">Environment/default supplied</string>
+<string name="pp_environment_source">Environment source: %1$s</string>
+<string name="pp_id_source">Client ID source: %1$s</string>
+<string name="pp_status">Configuration: %1$s\nEffective enabled: %2$s\nValidation: %3$s\nLast tested: %4$s\nUpdated: %5$s · %6$s</string>
+<string name="pp_checkout">Checkout offer: %1$s. Change payment-method enablement in Business Settings. Saving provider changes may turn this off.</string>
+<string name="pp_enabled">Enabled</string><string name="pp_disabled">Disabled</string>
+<string name="pp_never">Not recorded</string>
+<string name="pp_master_key_missing">The backend credential master key is unavailable. New secret replacements are disabled.</string>
+<string-array name="pp_environments"><item>Sandbox</item><item>Live</item></string-array>
+<string-array name="pp_sections"><item>Connection status</item><item>Environment</item><item>Credentials</item><item>Checkout configuration</item><item>Diagnostics</item></string-array>
+<string-array name="pp_descriptions"><item>Backend configuration and validation status</item><item>Choose the saved provider environment</item><item>Client ID and write-only secret management</item><item>Deployment callback and checkout availability</item><item>Validate saved provider access</item></string-array>
+</resources>

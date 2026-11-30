@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rs_title">Restaurant Scheduling</string>
+    <string name="rs_subtitle">Opening hours and service availability</string>
+    <string name="rs_admin">ADMIN · Backend managed</string>
+    <string name="rs_timezone">Restaurant timezone</string>
+    <string name="rs_timezone_hint">IANA timezone</string>
+    <string name="rs_zone_description">Changing the restaurant timezone changes how all opening hours and booking times are interpreted. The device timezone is not used.</string>
+    <string name="rs_zone_current">Configured timezone: %1$s</string>
+    <string name="rs_zone_save">Save timezone</string>
+    <string name="rs_hours">Weekly opening hours</string>
+    <string name="rs_hours_description">Opening is inclusive; closing is exclusive. A closing time earlier than opening ends the next day. Opening and closing must differ. Multiple and overlapping windows are supported.</string>
+    <string name="rs_dates">Closed dates</string>
+    <string name="rs_dates_description">A closed date blocks the entire restaurant-local calendar date, including the after-midnight portion of the previous day’s opening window.</string>
+    <string name="rs_add_window">Add opening window</string>
+    <string name="rs_add_date">Add closed date</string>
+    <string name="rs_empty_hours">No opening windows configured. Ordering and booking requests are closed.</string>
+    <string name="rs_empty_dates">No closed dates configured.</string>
+    <string name="rs_reload">Reload schedule</string>
+    <string name="rs_edit">Edit</string>
+    <string name="rs_remove">Remove</string>
+    <string name="rs_cancel">Cancel</string>
+    <string name="rs_save">Save entry</string>
+    <string name="rs_day">Day of week</string>
+    <string name="rs_opens">Opening time (HH:mm:ss)</string>
+    <string name="rs_closes">Closing time (HH:mm:ss)</string>
+    <string name="rs_pick_open">Choose opening time</string>
+    <string name="rs_pick_close">Choose closing time</string>
+    <string name="rs_seconds">Time pickers set hours and minutes and preserve existing seconds. You can enter whole seconds directly.</string>
+    <string name="rs_order">Display order</string>
+    <string name="rs_active">Active</string>
+    <string name="rs_date">Restaurant-local date (yyyy-MM-dd)</string>
+    <string name="rs_pick_date">Choose local date</string>
+    <string name="rs_reason">Reason (optional, up to 500 characters)</string>
+    <string name="rs_editor_window">Opening window</string>
+    <string name="rs_editor_date">Closed local date</string>
+    <string name="rs_confirm_zone">Change restaurant timezone?</string>
+    <string name="rs_confirm_zone_message">This reinterprets all opening hours and booking times in the new timezone. Save this change?</string>
+    <string name="rs_confirm_delete">Remove schedule entry?</string>
+    <string name="rs_confirm_delete_message">This changes restaurant availability. Remove this saved entry?</string>
+    <string name="rs_discard">Discard changes?</string>
+    <string name="rs_discard_message">Unsaved timezone or entry edits will be discarded.</string>
+    <string name="rs_stay">Keep editing</string>
+    <string name="rs_discard_action">Discard</string>
+    <string name="rs_busy">Wait for the scheduling request to finish.</string>
+    <string name="rs_dirty">Unsaved changes</string>
+    <string name="rs_window_summary">%1$s · %2$s → %3$s%4$s\n%5$s · Display order %6$d</string>
+    <string name="rs_next_day">" (next day)"</string>
+    <string name="rs_inactive">Inactive</string>
+    <string name="rs_closure_summary">%1$s\n%2$s</string>
+    <string name="rs_change_blocked">Reload authoritative schedule data before another change.</string>
+    <string-array name="rs_weekdays">
+        <item>Monday</item><item>Tuesday</item><item>Wednesday</item><item>Thursday</item>
+        <item>Friday</item><item>Saturday</item><item>Sunday</item>
+    </string-array>
+</resources>

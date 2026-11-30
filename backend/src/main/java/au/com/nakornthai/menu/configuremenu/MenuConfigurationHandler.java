@@ -108,6 +108,7 @@ public class MenuConfigurationHandler {
     }
     public void deleteMembership(UUID collectionId, UUID itemId, Long version) {
         MenuCatalogLock.write(em); var m=required(MenuCollectionItemJpaEntity.class,new MenuAssociationId(collectionId,itemId)); check(m,version,false);
+        ComboMenuDependencies.membership(em, collectionId, itemId);
         em.lock(m.getMenuItem(),LockModeType.PESSIMISTIC_FORCE_INCREMENT); em.remove(m);
     }
     public Resource saveGroup(UUID id, MenuConfigurationRequest.Group r) {
@@ -147,6 +148,7 @@ public class MenuConfigurationHandler {
         if(r.minSelections()>0 && g.getOptions().stream().noneMatch(o -> o.isActive() && prices.containsKey(o.getId())))
             throw bad("Price at least one active choice for a required group");
         if(fresh)a=new MenuItemOptionGroupJpaEntity(); check(a,r.version(),fresh);
+        ComboMenuDependencies.choices(em, itemId, groupId, prices.keySet());
         a.setMenuItem(item); a.setOptionGroup(g); a.setMinSelections(r.minSelections()); a.setMaxSelections(r.maxSelections()); a.setDisplayOrder(r.displayOrder());
         a.getOptionPrices().clear(); a.getOptionPrices().putAll(prices);
         if(fresh)em.persist(a);
@@ -168,7 +170,9 @@ public class MenuConfigurationHandler {
                 r.maxSelections(),r.displayOrder(),null,required(MenuOptionGroupJpaEntity.class,groupId).getVersion(),prices));
     }
     public void deleteAssignment(UUID itemId, UUID groupId, Long version) {
-        MenuCatalogLock.write(em); var a=required(MenuItemOptionGroupJpaEntity.class,new MenuAssociationId(itemId,groupId)); check(a,version,false); em.remove(a);
+        MenuCatalogLock.write(em); var a=required(MenuItemOptionGroupJpaEntity.class,new MenuAssociationId(itemId,groupId)); check(a,version,false);
+        ComboMenuDependencies.choices(em, itemId, groupId, Set.of());
+        em.remove(a);
     }
     private <T> T required(Class<T> type, Object id) {
         var value=em.find(type,id); if(value==null)throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Menu resource not found"); return value;

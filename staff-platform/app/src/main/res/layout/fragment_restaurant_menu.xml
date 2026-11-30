@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/menuRoot" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="@dimen/menu_space_medium" android:background="@color/menu_canvas">
+<TextView android:id="@+id/menuBreadcrumb" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/menu_muted" android:textSize="12sp" android:paddingBottom="4dp"/>
+<com.google.android.material.tabs.TabLayout android:id="@+id/menuTabs" android:layout_width="match_parent" android:layout_height="48dp" app:tabMode="scrollable" app:tabGravity="start" app:tabMinWidth="0dp" app:tabPaddingStart="8dp" app:tabPaddingEnd="8dp" app:tabIndicatorColor="@color/menu_accent" app:tabSelectedTextColor="@color/menu_accent" app:tabTextColor="@color/menu_muted" android:background="@android:color/transparent"/>
+<LinearLayout android:id="@+id/menuHeader" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="12dp" android:paddingBottom="12dp">
+<LinearLayout android:id="@+id/menuHeading" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/mp_kicker" android:textColor="@color/menu_muted" android:textSize="11sp" android:letterSpacing="0.12"/>
+<TextView android:id="@+id/menuPageTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/mp_items_heading" android:textSize="28sp" android:textStyle="bold" android:textColor="@color/menu_ink" android:maxLines="2" android:ellipsize="end"/>
+</LinearLayout>
+<com.google.android.material.button.MaterialButton android:id="@+id/menuRefresh" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/menu_refresh" android:layout_marginStart="12dp"/>
+</LinearLayout>
+<com.google.android.material.button.MaterialButton android:id="@+id/menuCombos" style="@style/Widget.Material3.Button.OutlinedButton"
+    android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/combo_meals_title"/>
+<ProgressBar android:id="@+id/menuProgress" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="4dp" android:indeterminate="true"/>
+<TextView android:id="@+id/menuMessage" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="4" android:ellipsize="end" android:accessibilityLiveRegion="polite" android:textSize="14sp" android:padding="12dp" android:visibility="gone"/>
+<LinearLayout android:id="@+id/menuListPanel" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical">
+<LinearLayout android:baselineAligned="false" android:id="@+id/menuToolbar" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:padding="12dp" android:gravity="bottom" android:background="@drawable/menu_parity_surface">
+<com.google.android.material.textfield.TextInputLayout android:id="@+id/menuSearchWrap" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:hint="@string/mp_search_items">
+<com.google.android.material.textfield.TextInputEditText android:id="@+id/menuSearch" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="text" android:saveEnabled="false" android:singleLine="true"/>
+</com.google.android.material.textfield.TextInputLayout>
+<LinearLayout android:id="@+id/menuToolbarActions" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="bottom">
+<LinearLayout android:id="@+id/menuFilterWrap" android:layout_width="170dp" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginStart="12dp">
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/mp_status_column" android:textSize="12sp" android:textColor="@color/menu_muted"/>
+<Spinner android:id="@+id/menuFilter" android:layout_width="match_parent" android:layout_height="48dp" android:entries="@array/menu_filter_labels" android:contentDescription="@string/menu_field_status" android:saveEnabled="false" android:background="@drawable/menu_parity_dropdown" android:paddingStart="8dp" android:paddingEnd="36dp"/>
+</LinearLayout>
+<com.google.android.material.button.MaterialButton android:id="@+id/menuCreate" style="@style/Widget.MenuParity.Primary" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/menu_create_item" android:layout_marginStart="12dp"/>
+</LinearLayout>
+</LinearLayout>
+<TextView android:id="@+id/menuCount" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingVertical="12dp" android:textColor="@color/menu_muted" android:textSize="12sp"/>
+<LinearLayout android:id="@+id/menuTableHeader" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:paddingVertical="10dp" android:background="#EEF1EF"/>
+<TextView android:id="@+id/menuEmpty" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/menu_empty" android:gravity="center" android:padding="24dp" android:background="@drawable/menu_parity_surface"/>
+<androidx.recyclerview.widget.RecyclerView android:id="@+id/menuList" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:background="@color/menu_surface"/>
+</LinearLayout>
+<androidx.core.widget.NestedScrollView android:id="@+id/menuDetailScroll" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:visibility="gone" android:fillViewport="true">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+<com.google.android.material.button.MaterialButton android:id="@+id/menuBack" style="@style/Widget.Material3.Button.TextButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/menu_back"/>
+<TextView android:id="@+id/menuMeta" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="@color/menu_muted" android:textSize="13sp" android:paddingBottom="@dimen/menu_space_small"/>
+<com.google.android.material.tabs.TabLayout android:id="@+id/menuSectionTabs" android:layout_width="match_parent" android:layout_height="48dp" app:tabMode="scrollable" app:tabGravity="start" app:tabMinWidth="0dp" app:tabPaddingStart="8dp" app:tabPaddingEnd="8dp" app:tabIndicatorColor="@color/menu_accent" app:tabSelectedTextColor="@color/menu_accent" android:background="@android:color/transparent"/>
+<androidx.constraintlayout.widget.ConstraintLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+<LinearLayout android:id="@+id/menuFormPanel" android:layout_width="0dp" android:layout_height="wrap_content" android:orientation="vertical" android:padding="@dimen/menu_space_medium" android:layout_marginTop="16dp" android:background="@drawable/menu_parity_surface" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintHorizontal_bias="0" app:layout_constraintTop_toTopOf="parent" app:layout_constraintBottom_toBottomOf="parent" app:layout_constraintWidth_max="880dp">
+<TextView android:id="@+id/menuDetailTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="20sp" android:textStyle="bold" android:textColor="@color/menu_ink" android:paddingBottom="12dp"/>
+<LinearLayout android:id="@+id/menuFields" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"/>
+<View android:id="@+id/menuActionDivider" android:layout_width="match_parent" android:layout_height="1dp" android:layout_marginTop="@dimen/menu_space_large" android:background="@color/menu_border"/>
+<androidx.constraintlayout.widget.ConstraintLayout android:id="@+id/menuActions" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="12dp">
+<com.google.android.material.button.MaterialButton android:id="@+id/menuSave" style="@style/Widget.MenuParity.Primary" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/menu_save"/>
+<com.google.android.material.button.MaterialButton android:id="@+id/menuCancel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/mp_cancel"/>
+<TextView android:id="@+id/menuDirty" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/menu_dirty" android:textSize="12sp" android:textColor="@color/menu_muted"/>
+<androidx.constraintlayout.helper.widget.Flow android:layout_width="match_parent" android:layout_height="wrap_content" app:constraint_referenced_ids="menuSave,menuCancel,menuDirty" app:flow_wrapMode="chain" app:flow_horizontalGap="12dp" app:flow_verticalGap="4dp" app:flow_horizontalStyle="packed" app:flow_horizontalBias="0" app:layout_constraintTop_toTopOf="parent" app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent" app:layout_constraintBottom_toBottomOf="parent"/>
+</androidx.constraintlayout.widget.ConstraintLayout>
+</LinearLayout>
+</androidx.constraintlayout.widget.ConstraintLayout>
+<LinearLayout android:id="@+id/menuRelated" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="16dp"/>
+</LinearLayout>
+</androidx.core.widget.NestedScrollView>
+</LinearLayout>

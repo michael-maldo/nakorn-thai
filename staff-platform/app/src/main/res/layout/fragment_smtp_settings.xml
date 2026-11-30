@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="#FAFAFA" android:padding="16dp">
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="@string/smtp_title" android:textSize="24sp" android:textStyle="bold"
+        android:textColor="#263238" app:drawableStartCompat="@drawable/ic_settings" android:drawablePadding="12dp"/>
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="@string/smtp_subtitle" android:textSize="16sp"/>
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="@string/smtp_admin" android:textSize="12sp" android:paddingTop="4dp"/>
+    <ProgressBar android:id="@+id/smtpProgress" style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent" android:layout_height="4dp" android:indeterminate="true"/>
+    <TextView android:id="@+id/smtpMessage" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:accessibilityLiveRegion="polite" android:paddingVertical="4dp"/>
+    <TextView android:id="@+id/smtpDirty" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="@string/smtp_unsaved" android:textStyle="bold" android:textColor="#795548" android:visibility="gone"/>
+    <androidx.core.widget.NestedScrollView android:id="@+id/smtpScroll" android:layout_width="match_parent"
+        android:layout_height="0dp" android:layout_weight="1" android:fillViewport="true">
+        <androidx.constraintlayout.widget.ConstraintLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+            <LinearLayout android:id="@+id/smtpSections" android:layout_width="0dp" android:layout_height="wrap_content"
+                android:orientation="vertical" app:layout_constraintWidth_max="880dp"
+                app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintTop_toTopOf="parent" app:layout_constraintBottom_toBottomOf="parent">
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="@string/smtp_help" android:paddingVertical="12dp"/>
+            </LinearLayout>
+        </androidx.constraintlayout.widget.ConstraintLayout>
+    </androidx.core.widget.NestedScrollView>
+    <androidx.constraintlayout.widget.ConstraintLayout android:layout_width="match_parent"
+        android:layout_height="wrap_content" android:paddingTop="8dp">
+        <androidx.constraintlayout.helper.widget.Flow android:layout_width="0dp" android:layout_height="wrap_content"
+            app:layout_constraintStart_toStartOf="parent" app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="parent" app:layout_constraintBottom_toBottomOf="parent"
+            app:constraint_referenced_ids="smtpReload,smtpCancel,smtpSave"
+            app:flow_wrapMode="chain" app:flow_horizontalStyle="packed" app:flow_horizontalBias="1"
+            app:flow_horizontalGap="8dp" app:flow_verticalGap="0dp"/>
+        <com.google.android.material.button.MaterialButton android:id="@+id/smtpReload"
+            style="?attr/borderlessButtonStyle" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:minHeight="48dp" android:text="@string/smtp_reload"/>
+        <com.google.android.material.button.MaterialButton android:id="@+id/smtpCancel"
+            style="?attr/borderlessButtonStyle" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:minHeight="48dp" android:text="@string/smtp_cancel"/>
+        <com.google.android.material.button.MaterialButton android:id="@+id/smtpSave"
+            android:layout_width="wrap_content" android:layout_height="wrap_content" android:minHeight="48dp"
+            android:text="@string/smtp_save"/>
+    </androidx.constraintlayout.widget.ConstraintLayout>
+</LinearLayout>

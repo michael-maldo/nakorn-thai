@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="hp_title">Home Page</string><string name="hp_refresh">Refresh settings</string>
+  <string name="hp_heading">Signature dishes collections</string>
+  <string name="hp_description">Select up to 20 collections. The home page shows the first four dishes from each in the order below. Dish order follows each collection’s category and item ordering.</string>
+  <string name="hp_explanation">Only published collections appear publicly. Collections outside ordering hours remain visible for browsing. Clear all selections to hide this section.</string>
+  <string name="hp_order">Display order</string><string name="hp_empty">No collections selected. The Signature Dishes section will be hidden.</string>
+  <string name="hp_no_collections">Create a collection in Menu before featuring it here.</string>
+  <string name="hp_loading">Loading home page settings…</string><string name="hp_saving">Saving…</string>
+  <string name="hp_save">Save home page collections</string><string name="hp_cancel">Cancel changes</string>
+  <string name="hp_view">View home page</string><string name="hp_up">Move up</string><string name="hp_down">Move down</string>
+  <string name="hp_move_up">Move %1$s up</string><string name="hp_move_down">Move %1$s down</string>
+  <string name="hp_position">%1$d. %2$s</string><string name="hp_hidden">%1$s (%2$s — hidden on home page)</string>
+  <string name="hp_missing">Missing collection</string><string name="hp_limit">Maximum 20 collections selected.</string>
+  <string name="hp_busy">Wait for the current request to finish.</string><string name="hp_browser_error">No browser is available to open the configured website.</string>
+</resources>

@@ -1,0 +1,8 @@
+<resources>
+  <string name="tk_admin_title">Timekeeping</string>
+  <string name="tk_admin_subtitle">Manage employee attendance, shifts, and corrections.</string>
+  <string name="tk_admin_refresh">Refresh</string>
+  <string name="tk_admin_select_date">Select restaurant date</string>
+  <string name="tk_admin_previous">Previous page</string>
+  <string name="tk_admin_next">Next page</string>
+</resources>

@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">StaffPlatform</string>
+
+    <string name="staff_welcome">XML: Welcome to Staff Platform</string>
+    <string name="staff_initialized">Staff Platform Initialized</string>
+    <string name="message_updated">Button clicked - state updated!</string>
+    <string name="change_message_button">Change Message</string>
+    <string name="navigation_back">‹ Back · %1$s</string>
+    <string name="navigation_submenu">%1$s ›</string>
+</resources>

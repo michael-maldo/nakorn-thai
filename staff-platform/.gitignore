@@ -1,0 +1,28 @@
+*.iml
+.gradle
+/local.properties
+/.idea/*
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+local.properties
+
+# Build outputs
+**/build/
+
+# Android packages and signing material
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# Local configuration and secrets
+*.env
+*.env.local
+.idea/
+
+# Local signing configuration
+key.properties
+*.p12

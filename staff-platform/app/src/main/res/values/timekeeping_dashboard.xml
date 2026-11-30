@@ -1,0 +1,9 @@
+<resources>
+ <color name="tk_status_surface">#E7F3ED</color><color name="tk_status_text">#205B43</color>
+ <string name="tk_overview">Attendance overview</string><string name="tk_manage">Manage attendance</string>
+ <string name="tk_records">Attendance records</string><string name="tk_employee_label">Employee</string>
+ <string name="tk_select_employee">Select an employee</string><string name="tk_clock_in">Clock in</string>
+ <string name="tk_clock_out">Clock out</string><string name="tk_add_manual">+ Add manual entry</string>
+ <string name="tk_details">Details</string><string name="tk_correct">Correct</string><string name="tk_audit">Audit</string>
+ <string name="tk_empty_title">No attendance records</string><string name="tk_empty_body">There are no recorded shifts for the selected date.</string>
+</resources>

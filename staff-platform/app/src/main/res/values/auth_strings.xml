@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="auth_title">StaffPlatform sign in</string>
+    <string name="auth_admin_required">Use your existing Nakorn Thai ADMIN account.</string>
+    <string name="auth_username">Username</string>
+    <string name="auth_password">Password</string>
+    <string name="auth_login">Sign in</string>
+    <string name="auth_retry">Retry session check</string>
+    <string name="auth_logout">Sign out</string>
+    <string name="auth_retry_logout">Retry sign-out</string>
+</resources>

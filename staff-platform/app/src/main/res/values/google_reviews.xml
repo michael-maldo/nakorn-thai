@@ -1,0 +1,44 @@
+<resources>
+    <item name="gr_dialog_scroll" type="id" />
+    <string name="gr_title">Google Reviews</string>
+    <string name="gr_subtitle">Manage customer feedback and featured website testimonials.</string>
+    <string name="gr_manage_connection">Manage Connection</string>
+    <string name="gr_sync">Sync Now</string>
+    <string name="gr_retry_configuration">Retry Configuration</string>
+    <string name="gr_connect_title">Connect Google Business Profile</string>
+    <string name="gr_connect_description">Connect Nakorn Thai’s Google Business Profile to manage customer reviews.</string>
+    <string name="gr_connect_action">Connect Google Account</string>
+    <string name="gr_setup_required">Setup required</string>
+    <string name="gr_backend_unavailable">Backend unavailable</string>
+    <string name="gr_checking">Checking configuration…</string>
+    <string name="gr_diag_missing">The backend administrator needs to configure the Google OAuth client ID, client secret, and HTTPS callback.</string>
+    <string name="gr_diag_invalid_oauth">The backend administrator needs to correct the Google OAuth client settings.</string>
+    <string name="gr_diag_redirect">The backend needs an HTTPS callback ending in /api/integrations/google/callback that matches the redirect URI registered in Google Cloud.</string>
+    <string name="gr_diag_storage">The backend administrator needs to configure the server’s credential encryption key.</string>
+    <string name="gr_diag_disabled">Google Reviews is disabled in the backend. Ask your backend administrator to enable it.</string>
+    <string name="gr_diag_legacy">The backend reports incomplete Google OAuth setup. Ask your backend administrator to check the OAuth settings and encryption key.</string>
+    <string name="gr_diag_endpoint">The configured server did not return a Google Reviews status response. Check the app’s backend address and whether that backend has the Google Reviews endpoints.</string>
+    <string name="gr_diag_network">StaffPlatform could not reach the backend. Check your network connection and retry.</string>
+    <string name="gr_diag_server">The backend could not check Google Reviews. Retry or ask your backend administrator to check the service.</string>
+    <string name="gr_diag_sign_in">The backend rejected the staff session. Sign in again with an administrator account.</string>
+    <string name="gr_diag_route_unauthorized">Your administrator session is valid, but the backend rejected the Google Reviews route. Ask your backend administrator to check the deployed version and route permissions.</string>
+    <string name="gr_diag_access_denied">The backend denied Google Reviews access for this administrator account. Ask your backend administrator to check the route permissions.</string>
+    <string name="gr_last_synced">Last successful sync %1$s</string>
+    <string name="gr_never_synced">Not yet synchronized</string>
+    <dimen name="gr_connection_max_width">620dp</dimen>
+    <string name="gr_search">Search reviews…</string>
+    <string name="gr_feature">Feature on website</string>
+    <string name="gr_visibility_help">Selected reviews may appear in Nakorn Thai’s curated homepage testimonial section.</string>
+    <string name="gr_curated">This is a curated selection of Google reviews. The complete review feed is available on Google.</string>
+    <string name="gr_public_pending">Public display requires approval for this use of Google Business Profile content. You can prepare your selections here.</string>
+    <string name="gr_attribution">Review source: Google</string>
+    <string name="gr_rating_description">%1$d out of 5 stars</string>
+    <string name="gr_selected_count">%1$d reviews selected</string>
+    <dimen name="gr_page_padding">16dp</dimen>
+    <dimen name="gr_card_padding">16dp</dimen>
+    <dimen name="gr_card_radius">16dp</dimen>
+    <dimen name="gr_gap">12dp</dimen>
+    <dimen name="gr_pane_gap">16dp</dimen>
+    <dimen name="gr_touch_target">48dp</dimen>
+    <color name="gr_stars">#A65E0D</color>
+</resources>

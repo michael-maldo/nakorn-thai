@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto" android:id="@+id/tkScroll"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true"
+    android:background="?attr/colorSurfaceContainerLowest">
+ <LinearLayout android:id="@+id/tkContent" android:layout_width="match_parent" android:layout_height="wrap_content"
+     android:orientation="vertical" android:padding="20dp">
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+   <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical">
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/tk_admin_title"
+        android:textSize="26sp" android:textStyle="bold" android:textColor="?attr/colorOnSurface" />
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4dp"
+        android:text="@string/tk_admin_subtitle" android:textSize="14sp" android:textColor="?attr/colorOnSurfaceVariant" />
+   </LinearLayout>
+   <com.google.android.material.button.MaterialButton android:id="@+id/tkRefresh" style="@style/Widget.Material3.Button.OutlinedButton"
+       android:layout_width="wrap_content" android:layout_height="wrap_content" android:minWidth="48dp"
+       android:contentDescription="@string/tk_admin_refresh" app:icon="@drawable/ord_tk_refresh" android:text="@string/tk_admin_refresh" />
+  </LinearLayout>
+  <ProgressBar android:id="@+id/tkProgress" style="?android:attr/progressBarStyleHorizontal"
+      android:layout_width="match_parent" android:layout_height="4dp" android:indeterminate="true" android:visibility="gone" />
+  <TextView android:id="@+id/tkMessage" android:layout_width="match_parent" android:layout_height="wrap_content"
+      android:layout_marginTop="8dp" android:accessibilityLiveRegion="polite" android:textColor="?attr/colorError" />
+  <com.google.android.material.button.MaterialButton android:id="@+id/tkRetry" style="@style/Widget.Material3.Button.TextButton"
+      android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Retry" android:visibility="gone" />
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="20dp"
+      android:text="@string/tk_overview" android:textSize="19sp" android:textStyle="bold" android:textColor="?attr/colorOnSurface" />
+  <TextView android:id="@+id/tkSummary" android:layout_width="match_parent" android:layout_height="wrap_content"
+      android:layout_marginTop="4dp" android:textSize="13sp" android:textColor="?attr/colorOnSurfaceVariant" />
+  <GridLayout android:id="@+id/tkMetrics" android:layout_width="match_parent" android:layout_height="wrap_content"
+      android:columnCount="2" android:layout_marginTop="8dp">
+   <include android:id="@+id/tkMetricClocked" layout="@layout/item_tk_metric" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_columnWeight="1" />
+   <include android:id="@+id/tkMetricCompleted" layout="@layout/item_tk_metric" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_columnWeight="1" />
+   <include android:id="@+id/tkMetricHours" layout="@layout/item_tk_metric" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_columnWeight="1" />
+   <include android:id="@+id/tkMetricOpen" layout="@layout/item_tk_metric" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_columnWeight="1" />
+  </GridLayout>
+  <LinearLayout android:id="@+id/tkPanels" android:layout_width="match_parent" android:layout_height="wrap_content"
+      android:orientation="vertical" android:layout_marginTop="20dp">
+   <com.google.android.material.card.MaterialCardView android:id="@+id/tkManagePanel" android:layout_width="match_parent"
+       android:layout_height="wrap_content" app:cardCornerRadius="16dp" app:cardElevation="0dp"
+       app:strokeWidth="1dp" app:strokeColor="?attr/colorOutlineVariant" app:cardBackgroundColor="?attr/colorSurface">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
+     <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/tk_manage"
+         android:textSize="19sp" android:textStyle="bold" android:textColor="?attr/colorOnSurface" />
+     <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp"
+         android:text="@string/tk_employee_label" android:textStyle="bold" android:textColor="?attr/colorOnSurface" />
+     <com.google.android.material.button.MaterialButton android:id="@+id/tkEmployee" style="@style/Widget.Material3.Button.OutlinedButton"
+         android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="52dp"
+         android:text="@string/tk_select_employee" app:icon="@drawable/ic_expand_more" app:iconGravity="textEnd" />
+     <TextView android:id="@+id/tkEmployeeStatus" android:layout_width="match_parent" android:layout_height="wrap_content"
+         android:layout_marginTop="8dp" android:paddingVertical="8dp" android:textColor="?attr/colorOnSurfaceVariant" />
+     <LinearLayout android:id="@+id/tkClockActions" android:layout_width="match_parent" android:layout_height="wrap_content"
+         android:orientation="horizontal">
+      <com.google.android.material.button.MaterialButton android:id="@+id/tkClockIn" style="@style/Widget.Material3.Button"
+          android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="52dp"
+          android:layout_marginEnd="4dp" android:text="@string/tk_clock_in" app:icon="@drawable/tk_clock_in" app:iconGravity="textStart" />
+      <com.google.android.material.button.MaterialButton android:id="@+id/tkClockOut" style="@style/Widget.Material3.Button.OutlinedButton"
+          android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:minHeight="52dp"
+          android:layout_marginStart="4dp" android:text="@string/tk_clock_out" app:icon="@drawable/tk_clock_out" app:iconGravity="textStart" />
+     </LinearLayout>
+     <com.google.android.material.button.MaterialButton android:id="@+id/tkManual" style="@style/Widget.Material3.Button.TextButton"
+         android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/tk_add_manual" />
+    </LinearLayout>
+   </com.google.android.material.card.MaterialCardView>
+   <LinearLayout android:id="@+id/tkRecordsPanel" android:layout_width="match_parent" android:layout_height="wrap_content"
+       android:orientation="vertical" android:layout_marginTop="20dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+     <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:text="@string/tk_records"
+         android:textSize="19sp" android:textStyle="bold" android:textColor="?attr/colorOnSurface" />
+     <com.google.android.material.button.MaterialButton android:id="@+id/tkDate" style="@style/Widget.Material3.Button.OutlinedButton"
+         android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/tk_admin_select_date"
+         app:icon="@drawable/ic_reservations" />
+    </LinearLayout>
+    <TextView android:id="@+id/tkDateLabel" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textSize="12sp" android:textColor="?attr/colorOnSurfaceVariant" android:layout_marginBottom="12dp" />
+    <LinearLayout android:id="@+id/tkRows" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" />
+    <LinearLayout android:id="@+id/tkPagination" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center" android:orientation="horizontal">
+     <com.google.android.material.button.MaterialButton android:id="@+id/tkPrevious" style="@style/Widget.Material3.Button.TextButton"
+         android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/tk_admin_previous" />
+     <TextView android:id="@+id/tkPage" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+     <com.google.android.material.button.MaterialButton android:id="@+id/tkNext" style="@style/Widget.Material3.Button.TextButton"
+         android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/tk_admin_next" />
+    </LinearLayout>
+   </LinearLayout>
+  </LinearLayout>
+ </LinearLayout>
+</ScrollView>

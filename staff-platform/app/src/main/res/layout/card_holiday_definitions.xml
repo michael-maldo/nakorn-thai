@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16dp"
+    app:cardCornerRadius="16dp" app:cardElevation="0dp" app:strokeWidth="1dp"
+    app:strokeColor="?attr/colorOutlineVariant" app:cardBackgroundColor="?attr/colorSurface">
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
+    <com.google.android.material.button.MaterialButton android:id="@+id/holidayHeader" style="@style/Widget.Material3.Button.TextButton"
+        android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/holiday_title"
+        android:gravity="start|center_vertical" app:icon="@drawable/ic_expand_more" app:iconGravity="textEnd"/>
+    <LinearLayout android:id="@+id/holidayBody" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+      <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/holiday_description" android:paddingBottom="12dp"/>
+      <ProgressBar android:id="@+id/holidayProgress" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent" android:layout_height="4dp" android:indeterminate="true" android:visibility="gone"/>
+      <TextView android:id="@+id/holidayMessage" android:layout_width="match_parent" android:layout_height="wrap_content" android:accessibilityLiveRegion="polite"/>
+      <com.google.android.material.button.MaterialButton android:id="@+id/holidayReload" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/holiday_reload"/>
+      <com.google.android.material.button.MaterialButton android:id="@+id/holidayAdd" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/holiday_add"/>
+      <LinearLayout android:id="@+id/holidayRows" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"/>
+      <LinearLayout android:id="@+id/holidayEditor" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+        <TextView android:id="@+id/holidayEditorTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:textAppearance="?attr/textAppearanceHeadline6"/>
+        <com.google.android.material.textfield.TextInputLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/holiday_name">
+          <com.google.android.material.textfield.TextInputEditText android:id="@+id/holidayName" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="textCapSentences" android:maxLength="120" android:saveEnabled="false"/>
+        </com.google.android.material.textfield.TextInputLayout>
+        <com.google.android.material.button.MaterialButton android:id="@+id/holidayStart" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/holiday_start"/>
+        <com.google.android.material.button.MaterialButton android:id="@+id/holidayEnd" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/holiday_end"/>
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/holiday_recurrence"/>
+        <Spinner android:id="@+id/holidayRecurrence" android:layout_width="match_parent" android:layout_height="48dp" android:entries="@array/holiday_recurrences" android:contentDescription="@string/holiday_recurrence" android:saveEnabled="false"/>
+        <com.google.android.material.textfield.TextInputLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/holiday_surcharge" app:suffixText="%">
+          <com.google.android.material.textfield.TextInputEditText android:id="@+id/holidaySurcharge" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="numberDecimal" android:saveEnabled="false"/>
+        </com.google.android.material.textfield.TextInputLayout>
+        <com.google.android.material.textfield.TextInputLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="@string/holiday_notes">
+          <com.google.android.material.textfield.TextInputEditText android:id="@+id/holidayNotes" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="textCapSentences|textMultiLine" android:maxLength="500" android:saveEnabled="false"/>
+        </com.google.android.material.textfield.TextInputLayout>
+        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/holidayActive" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/rs_active" android:saveEnabled="false"/>
+        <TextView android:id="@+id/holidayValidation" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="?attr/colorError"/>
+        <com.google.android.material.button.MaterialButton android:id="@+id/holidaySave" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/rs_save"/>
+        <com.google.android.material.button.MaterialButton android:id="@+id/holidayCancel" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/rs_cancel"/>
+      </LinearLayout>
+    </LinearLayout>
+  </LinearLayout>
+</com.google.android.material.card.MaterialCardView>

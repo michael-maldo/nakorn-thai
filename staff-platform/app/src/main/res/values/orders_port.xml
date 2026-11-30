@@ -1,0 +1,79 @@
+<resources>
+<color name="ord_staff_board">#F6F8FA</color>
+<dimen name="ord_board_padding">12dp</dimen>
+<style name="ord_DashboardTitle" parent="TextAppearance.MaterialComponents.Headline5"><item name="android:layout_width">match_parent</item><item name="android:layout_height">wrap_content</item><item name="android:textSize">26sp</item><item name="android:fontFamily">sans-serif-medium</item><item name="android:textColor">@color/ord_staff_ink</item></style>
+<string name="ord_dashboard_orders_title">Orders Dashboard</string>
+<style name="ord_DashboardMuted" parent="ord_DashboardText"><item name="android:textColor">@color/ord_staff_muted</item></style>
+<string name="ord_dashboard_orders_subtitle">Monitor pickups · Review payments · Keep the kitchen moving</string>
+<style name="ord_DashboardText" parent="TextAppearance.MaterialComponents.Body2"><item name="android:layout_width">match_parent</item><item name="android:layout_height">wrap_content</item><item name="android:textSize">14sp</item><item name="android:lineSpacingExtra">3dp</item><item name="android:textColor">@color/ord_staff_ink</item></style>
+<style name="ord_DashboardOutline" parent="Widget.MaterialComponents.Button.OutlinedButton"><item name="android:layout_width">wrap_content</item><item name="android:layout_height">wrap_content</item><item name="android:minHeight">48dp</item><item name="android:textAllCaps">false</item><item name="cornerRadius">10dp</item><item name="strokeColor">@color/ord_staff_line</item></style>
+<string name="ord_review_retained_drafts">Review retained drafts</string>
+<color name="ord_staff_surface">#FFFFFF</color>
+<string name="ord_label_refresh">Refresh</string>
+<dimen name="ord_column_heading_size">16sp</dimen>
+<color name="ord_staff_accent">#236653</color>
+<color name="ord_staff_muted">#52626D</color>
+<color name="ord_staff_line">#E0E6EA</color>
+<string name="ord_label_view_order_and_actions">View order and actions</string>
+<string name="ord_order_cancellation_section">Order cancellation</string>
+<string name="ord_label_cancel_order">Cancel Order</string>
+<string name="ord_label_pickup_minutes">Pickup minutes</string>
+<style name="ord_DashboardPrimary" parent="Widget.MaterialComponents.Button"><item name="android:layout_width">wrap_content</item><item name="android:layout_height">wrap_content</item><item name="android:minHeight">48dp</item><item name="android:textAllCaps">false</item><item name="cornerRadius">10dp</item></style>
+<string name="ord_label_confirm">Confirm</string>
+<string name="ord_label_discard_draft">Discard draft</string>
+<string name="ord_label_keep_draft_and_close">Keep draft and close</string>
+<style name="ord_DashboardCard" parent="Widget.MaterialComponents.CardView"><item name="android:layout_width">match_parent</item><item name="android:layout_height">wrap_content</item><item name="android:layout_marginBottom">16dp</item><item name="cardCornerRadius">16dp</item><item name="cardElevation">0dp</item><item name="strokeWidth">1dp</item><item name="strokeColor">@color/ord_staff_line</item><item name="cardBackgroundColor">@color/ord_staff_surface</item></style>
+<string name="ord_dashboard_order_reference">#%1$s</string>
+<string name="ord_dashboard_order_times">Placed %1$s\nPickup %2$s</string>
+<string name="ord_dashboard_order_accessibility">Order %1$s, %2$s. View details and actions.</string>
+<string name="ord_order_action_missing">Order is no longer in the queue. Refresh Orders.</string>
+<string name="ord_label_close">Close</string>
+<string name="ord_order_cancel_description">Cancel order #%1$s? Enter a reason. Cancellation does not refund payment. Any refund obligation must be reviewed separately. Keep Order closes this dialog and retains your reason.</string>
+<string name="ord_order_payid_description">Order #%1$s: check the actual restaurant bank account before confirming receipt.</string>
+<string name="ord_order_paypal_description">Check the existing payment for order #%1$s. This does not start a customer payment.</string>
+<string name="ord_order_transition_description">Move order #%1$s to %2$s?</string>
+<string name="ord_label_keep_order">Keep Order</string>
+<string name="ord_label_cancel">Cancel</string>
+<string name="ord_order_pickup_estimate">Pickup estimate (5–180 minutes)</string>
+<string name="ord_order_bank_reference">Bank transaction reference</string>
+<string name="ord_order_cancellation_reason">Cancellation reason</string>
+<string name="ord_order_bank_acknowledgement">I verified receipt of the full amount in the bank account.</string>
+<string name="ord_order_handover_acknowledgement">Payment is collected and the customer is receiving this order.</string>
+<string name="ord_order_action_blocked">Action unavailable. Refresh Orders and check the latest status, payment and connection.</string>
+<string name="ord_order_saving_once">Saving once… Please wait for the server response.</string>
+<string name="ord_order_draft_conflict">Order changed or the outcome is uncertain. Discard this draft and review the latest order.</string>
+<string name="ord_order_transition_conflict">Order changed or the outcome is uncertain. Close this dialog, refresh Orders and review the latest status.</string>
+<string name="ord_order_cancelled_result">Order cancelled. If a payment was made, review its refund obligation with the restaurant. Cancellation does not issue a refund.</string>
+<string name="ord_order_completed_result">Handover confirmed. This order is no longer in the active queue.</string>
+<string name="ord_dashboard_alert_title">Order alerts</string>
+<string name="ord_dashboard_alert_body">%1$d new pending order(s). Acknowledging does not accept an order.</string>
+<string name="ord_label_acknowledge_alert">Acknowledge alert</string>
+<string name="ord_dashboard_view_orders">View Orders</string>
+<string name="ord_dashboard_close">Close</string>
+<string name="ord_dashboard_pending">Pending</string>
+<string name="ord_dashboard_accepted">Accepted</string>
+<string name="ord_dashboard_preparing">Preparing</string>
+<string name="ord_dashboard_ready">Ready</string>
+<string name="ord_dashboard_metric">%1$s · %2$d orders</string>
+<color name="ord_staff_selected">#E4F0EB</color>
+<dimen name="ord_board_gutter">8dp</dimen>
+<string name="ord_dashboard_retained">Review %1$d retained draft(s) outside this queue</string>
+<string name="ord_queue_limit_notice">Showing the first 200 orders in this queue.</string>
+<string name="ord_order_column_count">%1$s: %2$d orders</string>
+<string name="ord_dashboard_tab_count">%1$s %2$d</string>
+<string name="ord_dashboard_no_orders">No %1$s orders</string>
+<color name="ord_staff_ink">#26343D</color>
+<color name="ord_tk_info_surface">#EEF4FA</color>
+<color name="ord_dashboard_pending">#FFF2D9</color>
+<color name="ord_dashboard_preparing">#EAF1FF</color>
+<color name="ord_dashboard_ready">#E0F2E8</color>
+<color name="ord_tk_error_surface">#FCEDEB</color>
+
+
+    <item name="orderListNew" type="id"/>
+    <item name="orderListAccepted" type="id"/>
+    <item name="orderListPreparing" type="id"/>
+    <item name="orderListReady" type="id"/>
+
+
+</resources>
