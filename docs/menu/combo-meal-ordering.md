@@ -4,7 +4,7 @@ The public website sells fixed Combo Meals through the existing pickup order pip
 
 ## Rollout
 
-`nakorn.combo-ordering.enabled` defaults to `false`. Keep it disabled for public service until StaffPlatform can display and print combinations correctly. The public catalogue also requires configured quotation signing and an open, accepting restaurant. Quote and new order creation enforce the flag in server pricing. Accepted-order replay checks the customer tracking credential and request fingerprint before pricing, so disabling new purchases does not affect historical access, payment or replay.
+`nakorn.combo-ordering.enabled` defaults to `false`. Keep it disabled for public service until StaffPlatform can display and print combinations correctly. The public catalogue also requires configured quotation signing. Restaurant closure or an ordering pause keeps otherwise eligible offers visible with purchasing disabled. Quote and new order creation enforce the flag in server pricing. Accepted-order replay checks the customer tracking credential and request fingerprint before pricing, so disabling new purchases does not affect historical access, payment or replay.
 
 To enable on an isolated instance, set `--nakorn.combo-ordering.enabled=true` and configure the existing `nakorn.quotation.signing-key-base64` with a dedicated Base64-encoded key of at least 32 bytes. A blank key makes combo quotation unavailable. The holiday flag `nakorn.holiday-surcharge.enabled` is independent. Combo checkout always requires a signed quote, including with holiday charging disabled. Ordinary order quote rules continue to depend on the existing policy.
 
@@ -59,7 +59,7 @@ V45 adds an immutable JSONB snapshot array on `restaurant_order.combo_lines`, wi
 
 ## API
 
-`GET /api/menu/combos` returns eligible offers in display order. Each offer contains `line` for the quantity-one pricing and component snapshot, `description`, `image`, `savingsPercentage`, `displayOrder` and `available`. An empty response hides the Combo Meals destination. Administrative audit and version fields stay on the management APIs.
+`GET /api/menu/combos` returns eligible offers in display order. Each offer contains `line` for the quantity-one pricing and component snapshot, `description`, `image`, `savingsPercentage`, `displayOrder` and `available`. The `available` field reflects whether the offer can be ordered. The menu and homepage show eligible offers with disabled purchase controls when restaurant-wide ordering is unavailable. Component and collection eligibility rules still apply. An empty response hides the Combo Meals destination. Administrative audit and version fields stay on the management APIs.
 
 `POST /api/orders/quote` accepts both configurations in the existing `items` array.
 
@@ -85,6 +85,9 @@ The collection selector and homepage expose Combo Meals when offers are availabl
 Customer confirmation and saved receipts use the same historical view. Private tracking remains scoped to the existing token authorization. The email generator renders snapshot contents and selling subtotal with the existing holiday financial breakdown and private link. PayPal creation and reconciliation use the persisted final amount. Pay in Store presents the same payable amount. PayID is unavailable for combo orders.
 
 ## Acceptance evidence
+
+The after-hours visibility regression uses the real site, Spring Boot and disposable PostgreSQL. The Combo Meals collection remains selectable and its purchase controls are disabled on the menu and homepage. See the [desktop menu](combo-meals/after-hours/closed-menu-desktop.png), [mobile combo card](combo-meals/after-hours/closed-combo-card-mobile.png), and [desktop homepage](combo-meals/after-hours/closed-homepage-desktop.png).
+
 
 The browser used the real React app, the loopback Spring Boot API and PostgreSQL 16.15. Pay in Store and confirmation delivery were exercised with synthetic data. Email delivery targeted a loopback SMTP capture. The PayPal browser run used the real React and Spring checkout with a test-only payment provider. Spring integration tests also exercise provider mismatches, verified duplicate webhooks, cancellation and external refunds.
 

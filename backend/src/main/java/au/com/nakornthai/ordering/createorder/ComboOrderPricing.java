@@ -28,13 +28,14 @@ public class ComboOrderPricing {
     public record Offer(OrderComboSnapshot line, String description, ComboMealService.Image image,
                         java.math.BigDecimal savingsPercentage, int displayOrder, boolean available) {}
 
-    public List<Offer> offers(Instant at, RestaurantSchedule schedule) {
-        if (!enabled || !schedule.isOpen(at)) return List.of();
+    public List<Offer> offers(Instant at, RestaurantSchedule schedule, boolean orderingEnabled) {
+        if (!enabled) return List.of();
+        boolean available = orderingEnabled && schedule.isOpen(at);
         return catalogue.availableForOrdering(at, schedule).stream()
                 .filter(combo -> combo.effectivePriceMinor() <= MAX_DISPLAYABLE_MINOR
                         && combo.standardPriceMinor() <= MAX_DISPLAYABLE_MINOR)
                 .map(combo -> new Offer(snapshot(combo, 1), combo.description(), combo.image(),
-                        combo.savingsPercentage(), combo.displayOrder(), true))
+                        combo.savingsPercentage(), combo.displayOrder(), available))
                 .filter(offer -> offer.line().expandedComponents() <= MAX_EXPANDED_COMPONENTS
                         && offer.line().expandedOptions() <= MAX_EXPANDED_OPTIONS)
                 .toList();
