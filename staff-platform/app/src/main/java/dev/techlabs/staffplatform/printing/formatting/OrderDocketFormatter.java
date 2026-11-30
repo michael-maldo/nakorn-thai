@@ -1,6 +1,7 @@
 package dev.techlabs.staffplatform.printing.formatting;
 
 import dev.techlabs.staffplatform.ordering.model.Order;
+import dev.techlabs.staffplatform.ordering.model.OrderCombo;
 import dev.techlabs.staffplatform.printing.driver.EscPosPrinterDriver;
 import dev.techlabs.staffplatform.printing.model.PrinterProfile;
 import java.time.*;
@@ -27,6 +28,11 @@ public final class OrderDocketFormatter {
     else if (order.estimatedReadyAt != null && !order.estimatedReadyAt.isEmpty())
       text.append("Pickup: ").append(time(order.estimatedReadyAt, zone)).append('\n');
     text.append("\n");
+    for (OrderCombo combo : order.comboLines()) {
+      appendComboLine(text, width, ComboDocketLines.heading(combo), "");
+      ComboDocketLines.preparation(combo, (line, indent) -> appendComboLine(text, width, line, indent));
+      text.append('\n');
+    }
     for (Order.Line line : order.items) {
       text.append(line.quantity).append(" x ").append(safe(line.dishName));
       if (line.variationName != null && !line.variationName.isEmpty())
@@ -58,6 +64,17 @@ public final class OrderDocketFormatter {
     byte[] job = java.util.Arrays.copyOf(docket, docket.length + FEED_AND_PARTIAL_CUT.length);
     System.arraycopy(FEED_AND_PARTIAL_CUT, 0, job, docket.length, FEED_AND_PARTIAL_CUT.length);
     return job;
+  }
+
+  private static void appendComboLine(StringBuilder text, int width, String line, String indent) {
+    String remaining = line.replace('\n', ' ').replace('\r', ' ');
+    while (remaining.length() > width) {
+      int end = remaining.lastIndexOf(' ', width);
+      if (end <= indent.length()) end = width;
+      text.append(remaining, 0, end).append('\n');
+      remaining = indent + remaining.substring(end).trim();
+    }
+    text.append(remaining).append('\n');
   }
 
   private static String time(String value, ZoneId zone) {

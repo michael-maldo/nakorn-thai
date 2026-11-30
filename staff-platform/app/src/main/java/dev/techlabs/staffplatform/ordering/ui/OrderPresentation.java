@@ -1,6 +1,7 @@
 package dev.techlabs.staffplatform.ordering.ui;
 
 import dev.techlabs.staffplatform.ordering.model.Order;
+import dev.techlabs.staffplatform.ordering.model.OrderCombo;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
@@ -19,11 +20,36 @@ public final class OrderPresentation {
   }
 
   public static String items(Order order) {
+    return items(order, false, false);
+  }
+
+  private static String items(Order order, boolean expanded, boolean showPrices) {
     StringBuilder text = new StringBuilder();
+    for (OrderCombo combo : order.comboLines()) {
+      text.append(combo.quantity).append(" × ").append(combo.name);
+      if (showPrices) text.append(" · $").append(money(combo.lineTotalMinor));
+      text.append('\n');
+      if (expanded) {
+        for (OrderCombo.Component component : combo.components()) {
+          text.append("    ").append(component.quantity).append(" × ").append(component.itemName);
+          if (present(component.variationName)) text.append(" · ").append(component.variationName);
+          text.append('\n');
+          for (OrderCombo.Option option : component.options()) {
+            text.append("        + ").append(option.quantity).append(" × ").append(option.name);
+            if (present(option.groupName)) text.append(" (").append(option.groupName).append(')');
+            if (component.quantity > 1) text.append(" · ").append(option.quantityPerComponent).append(" per item");
+            text.append('\n');
+          }
+        }
+        text.append('\n');
+      }
+    }
     for (Order.Line line : order.items) {
       text.append(line.quantity).append(" × ").append(line.dishName);
       if (line.variationName != null && !line.variationName.isEmpty())
         text.append(" · ").append(line.variationName);
+      if (showPrices && !order.comboLines().isEmpty() && line.lineTotalMinor != null)
+        text.append(" · $").append(money(line.lineTotalMinor));
       text.append("\n");
       if (line.selectedOptions != null)
         for (Order.Option option : line.selectedOptions)
@@ -40,6 +66,14 @@ public final class OrderPresentation {
     return text.toString().trim();
   }
 
+  private static boolean present(String value) {
+    return value != null && !value.isEmpty();
+  }
+
+  private static String money(long minor) {
+    return java.math.BigDecimal.valueOf(minor, 2).toPlainString();
+  }
+
   public static String payment(Order order) {
     Order.FinancialSnapshot snapshot = order.financialSnapshot;
     String breakdown = "";
@@ -48,6 +82,9 @@ public final class OrderPresentation {
       String name = snapshot.holidayName == null || snapshot.holidayName.trim().isEmpty() ? "Holiday" : snapshot.holidayName;
       String rate = snapshot.holidaySurchargePercentage == null ? "" : " (" + snapshot.holidaySurchargePercentage.stripTrailingZeros().toPlainString() + "%)";
       breakdown += name + " surcharge" + rate + " $" + java.math.BigDecimal.valueOf(snapshot.holidaySurchargeMinor, 2).toPlainString() + "\nTotal ";
+    } else if (!order.comboLines().isEmpty()) {
+      Long subtotal = snapshot != null && snapshot.baseTotalMinor != null ? snapshot.baseTotalMinor : order.subtotalMinor;
+      if (subtotal != null) breakdown = "Subtotal $" + money(subtotal) + "\nTotal ";
     }
     return breakdown + String.format(
         Locale.forLanguageTag("en-AU"),
@@ -72,7 +109,7 @@ public final class OrderPresentation {
             + "\nPickup "
             + time(order.estimatedReadyAt)
             + " (Melbourne)\n\n"
-            + items(order);
+            + items(order, true, !"BOH".equals(role));
     if (!"BOH".equals(role)) {
       if (order.customerName != null) text += "\n\n" + order.customerName;
       if (order.phone != null) text += "\n" + order.phone;

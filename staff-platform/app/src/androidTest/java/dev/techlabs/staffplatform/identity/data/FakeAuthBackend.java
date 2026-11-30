@@ -22,6 +22,8 @@ public final class FakeAuthBackend implements AuthBackend {
   public volatile boolean enabled = true;
   public volatile long version = 1;
   public volatile CountDownLatch loginEntered, releaseLogin;
+  public final AtomicInteger orderWrites = new AtomicInteger();
+  public volatile boolean orderWritesEnabled, rejectOrderWrites;
   public volatile String orderFixture = "[]", reservationFixture = "[]";
   public volatile String timekeepingFixture = "{\"entries\":[],\"page\":0,\"size\":25,\"totalElements\":0,\"completedSeconds\":0,\"openShiftCount\":0}";
   public volatile String staffFixture = "[]";
@@ -49,6 +51,20 @@ public final class FakeAuthBackend implements AuthBackend {
     if (!allowed.getAsBoolean()) throw new ApiFailure(401,"Session changed.");
     if (google.handles(path)) return google.publish(body);
     if(path.startsWith("api/staff/timekeeping/entries/")){timekeepingWrites.incrementAndGet();return com.google.gson.JsonParser.parseString("{\"id\":\"00000000-0000-0000-0000-000000000003\",\"clockIn\":\"2030-01-01T00:00:00Z\"}").getAsJsonObject();}
+    if (orderWritesEnabled && path.matches("api/staff/orders/[^/]+/status")) {
+      orderWrites.incrementAndGet();
+      if (rejectOrderWrites) throw new ApiFailure(409, "Fixture order changed");
+      var orders = com.google.gson.JsonParser.parseString(orderFixture).getAsJsonArray();
+      for (var element : orders) {
+        var order = element.getAsJsonObject();
+        if (!path.contains(order.get("id").getAsString())) continue;
+        order.addProperty("status", body.get("status").getAsString());
+        order.addProperty("version", order.get("version").getAsLong() + 1);
+        orderFixture = orders.toString();
+        return null;
+      }
+      throw new ApiFailure(404, "Fixture order missing");
+    }
     if (!path.startsWith("api/staff/reservations/")) throw new IOException("Unexpected fixture write.");
     reservationWrites.incrementAndGet();return null;
   }

@@ -1,0 +1,62 @@
+NAKORN THAI
+ONLINE ORDER
+------------------------------------------------
+ORDER #STAGE4
+30 NOV 2026  6:24 PM
+------------------------------------------------
+------------------------------------------------
+CUSTOMER INFORMATION
+------------------------------------------------
+Name : Fixture Guest
+------------------------------------------------
+FULFILLMENT
+------------------------------------------------
+Type : PICKUP / TAKEAWAY
+Order Time : 6:24 PM
+Estimated Ready : 6:45 PM
+Status : ACCEPTED
+------------------------------------------------
+PAYMENT INFORMATION
+------------------------------------------------
+Method : PAY AT PICKUP
+Status : PAYMENT DUE
+Currency : AUD
+------------------------------------------------
+ORDER ITEMS
+------------------------------------------------
+2 x Family Dinner Combo
+    4 x Pad Thai
+        Chicken
+        + 8 x Sauce served separately in sealed
+        containers (Preparation instructions) [2
+        per item]
+    2 x Green Curry with Seasonal Garden
+    Vegetables
+        Chicken
+    4 x Steamed Rice
+        Standard
+    2 x Spring Rolls
+        Standard
+Unit Price                                $69.90
+Line Total                               $139.80
+------------------------------------------------
+1 x Pad Thai
+    Vegetable
+Unit Price                                $15.90
+Line Total                                $15.90
+------------------------------------------------
+------------------------------------------------
+ORDER SUMMARY
+------------------------------------------------
+Subtotal                                 $155.70
+Fixture Holiday
+Holiday surcharge (15%)                   $23.36
+TOTAL                                    $179.06
+------------------------------------------------
+CUSTOMER INSTRUCTIONS
+------------------------------------------------
+Pack the ordinary Pad Thai separately.
+------------------------------------------------
+END OF ORDER
+------------------------------------------------
+

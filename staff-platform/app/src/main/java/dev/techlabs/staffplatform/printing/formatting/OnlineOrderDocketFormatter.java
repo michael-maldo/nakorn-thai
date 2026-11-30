@@ -1,6 +1,7 @@
 package dev.techlabs.staffplatform.printing.formatting;
 
 import dev.techlabs.staffplatform.ordering.model.Order;
+import dev.techlabs.staffplatform.ordering.model.OrderCombo;
 import dev.techlabs.staffplatform.printing.driver.EscPosPrinterDriver;
 import dev.techlabs.staffplatform.printing.model.PrinterProfile;
 import java.io.ByteArrayOutputStream;
@@ -58,6 +59,15 @@ public final class OnlineOrderDocketFormatter {
     field(out, width, "Currency", order.currency);
 
     section(out, width, "ORDER ITEMS");
+    for (OrderCombo combo : order.comboLines()) {
+      bold(out, true);
+      wrapped(out, width, ComboDocketLines.heading(combo), "");
+      bold(out, false);
+      ComboDocketLines.preparation(combo, (text, indent) -> wrapped(out, width, text, indent));
+      moneyRow(out, width, "Unit Price", combo.unitPriceMinor);
+      moneyRow(out, width, "Line Total", combo.lineTotalMinor);
+      line(out, divider(width));
+    }
     if (order.items != null) for (Order.Line item : order.items) {
       bold(out, true);
       wrapped(out, width, safe(item.quantity) + " x " + safe(item.dishName), "");
@@ -118,8 +128,13 @@ public final class OnlineOrderDocketFormatter {
     money.setRoundingMode(java.math.RoundingMode.UNNECESSARY);
     String amount = "$" + money.format(BigDecimal.valueOf(minor, 2));
     String left = safe(label);
-    int spaces = Math.max(1, width - left.length() - amount.length());
-    line(out, left + repeat(' ', spaces) + amount);
+    int spaces = width - left.length() - amount.length();
+    if (spaces < 1) {
+      wrapped(out, width, left, "");
+      line(out, repeat(' ', width - amount.length()) + amount);
+    } else {
+      line(out, left + repeat(' ', spaces) + amount);
+    }
   }
 
   private static void wrapped(ByteArrayOutputStream out, int width, String value, String continuationIndent) {
