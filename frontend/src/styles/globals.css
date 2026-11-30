@@ -548,3 +548,8 @@ html:has(.quick-order-dialog[open]) { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .dish-order-button, .quick-order-action .button { transition: none; transform: none; }
 }
+
+.dish-photo-placeholder.combo-photo-placeholder {
+  aspect-ratio: 1.45;
+  min-height: 0;
+}

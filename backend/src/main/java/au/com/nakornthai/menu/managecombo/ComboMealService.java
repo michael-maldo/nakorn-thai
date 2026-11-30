@@ -66,6 +66,23 @@ public class ComboMealService {
         return view(require(id, false), components(id), context, false);
     }
 
+    public View forOrdering(UUID id, Instant at, RestaurantSchedule schedule) {
+        MenuCatalogLock.read(em);
+        return view(require(id, false), components(id), new PricingContext(schedule, at), false);
+    }
+
+    public List<View> availableForOrdering(Instant at, RestaurantSchedule schedule) {
+        MenuCatalogLock.read(em);
+        var context = new PricingContext(schedule, at);
+        return definitions("SELECT * FROM combo_meal WHERE active ORDER BY display_order, name, id").stream()
+                .map(row -> view(row, components(row.id()), context, false)).filter(View::available).toList();
+    }
+
+    public List<UUID> componentIds(UUID id) {
+        return jdbc.query("SELECT id FROM combo_meal_component WHERE combo_id=? ORDER BY display_order",
+                (row, index) -> row.getObject(1, UUID.class), id);
+    }
+
     public View preview(ComboMealRequest request) {
         var context = lockedCatalogue(false);
         var previous = request.version() == null ? null : require(request.id(), false);
@@ -226,6 +243,9 @@ public class ComboMealService {
         if (!collection.available()) return collection.reason();
         if (!"PUBLISHED".equals(membership.getMenuItem().getStatus()) || !membership.getMenuItem().isAvailable())
             return "DISH_UNAVAILABLE";
+        if (membership.getCollectionCategory() != null &&
+                !membership.getCollectionCategory().getCollection().getId().equals(membership.getCollection().getId()))
+            return "INVALID_COLLECTION_CATEGORY";
         if (!membership.effectiveCategory().isActive()) return "CATEGORY_UNAVAILABLE";
         if (!variation.isActive() || !variation.isAvailable()) return "VARIATION_UNAVAILABLE";
         return null;

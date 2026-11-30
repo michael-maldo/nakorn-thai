@@ -35,7 +35,8 @@ public class QuotationController {
     public record Item(UUID variationId, UUID collectionId, String dishName, String variationName,
                        int quantity, long unitPriceMinor, List<Option> selectedOptions) {}
     public record Response(List<Item> items, String currency, OrderFinancialSnapshot financialSnapshot,
-                           long totalMinor, String quotationToken, Instant expiresAt) {}
+                           long totalMinor, String quotationToken, Instant expiresAt,
+                           List<au.com.nakornthai.ordering.infrastructure.OrderComboSnapshot> comboLines) {}
 
     @PostMapping
     @Transactional
@@ -51,6 +52,6 @@ public class QuotationController {
                 item.getSelectedOptions().stream().map(option -> new Option(option.getOptionId(), option.getOptionName(),
                         option.getPriceDeltaMinor(), option.getQuantity())).toList())).toList();
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(
-                new Response(items, "AUD", result.financial(), result.totalMinor(), token.token(), token.expiresAt()));
+                new Response(items, "AUD", result.financial(), result.totalMinor(), token.token(), token.expiresAt(), result.items().combos()));
     }
 }

@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Header from '../../../website/components/Header';
 import Footer from '../../../website/components/Footer';
+import ComboMealCard from '../components/ComboMealCard.jsx';
+import useComboOffers from '../hooks/useComboOffers.js';
 import useMenu from '../hooks/useMenu';
 import { collectionAvailability, menuSections } from '../model/menuCollections';
 import MenuItemCard from '../components/MenuItemCard';
@@ -11,11 +13,13 @@ import { getOrderingOptions } from '../../ordering/api/orderApi';
 export default function MenuPage() {
   const navigationRef = useRef(null);
   const [selectedId, setSelectedId] = useState(null);
-  const { collections, menu, loading, error, retry } = useMenu(selectedId);
+  const { collections, menu, loading, error, retry } = useMenu(selectedId === 'combos' ? null : selectedId);
   const [search, setSearch] = useState('');
   const [enabled, setEnabled] = useState(false);
   const [orderingMessage, setOrderingMessage] = useState('Online ordering is currently closed or unavailable.');
   const [orderingAttempt, setOrderingAttempt] = useState(0);
+  const offers = useComboOffers(orderingAttempt);
+  const showCombos = selectedId === 'combos' && offers.length > 0;
   const [added, setAdded] = useState('');
   const { cart, dispatch } = useCart();
   useEffect(() => {
@@ -34,22 +38,29 @@ export default function MenuPage() {
         <p className="restaurant-menu-eyebrow">Nakorn Thai Restaurant &amp; Bar</p><h1>Our menu</h1>
         <p>Explore our dishes. All prices are in Australian dollars.</p>
       </div>
-      {collections.length > 0 && <div ref={navigationRef} className="restaurant-menu-navigation">
+      {(collections.length > 0 || offers.length > 0) && <div ref={navigationRef} className="restaurant-menu-navigation">
         <label className="restaurant-menu-search">Menu collection
-          <select value={menu?.id ?? selectedId ?? ''} onChange={(event) => select(event.target.value)}>
+          <select value={showCombos ? 'combos' : menu?.id ?? selectedId ?? ''} onChange={(event) => select(event.target.value)}>
             {!menu && <option value="">Choose a collection</option>}
             {collections.map((collection) => <option key={collection.id} value={collection.id}>
               {collection.name}{!collection.availability.available && ' — unavailable to order'}
             </option>)}
+            {offers.length > 0 && <option value="combos">Combo Meals</option>}
           </select>
         </label>
-        {sections.length > 0 && <MenuCategoryNavigation key={menu.id} categories={sections} navigationRef={navigationRef} />}
+        {!showCombos && sections.length > 0 && <MenuCategoryNavigation key={menu.id} categories={sections} navigationRef={navigationRef} />}
       </div>}
       <p className="sr-only" role="status">{added}</p>
-      {loading && <p role="status">Loading our menu…</p>}
-      {error && <div role="alert"><p>{error}</p><button className="button button-outline" onClick={reload}>Reload menu</button></div>}
-      {!loading && !error && !menu && <p>No public menus are available right now. Please check back soon.</p>}
-      {menu && <>
+      {!showCombos && loading && <p role="status">Loading our menu…</p>}
+      {!showCombos && error && <div role="alert"><p>{error}</p><button className="button button-outline" onClick={reload}>Reload menu</button></div>}
+      {!showCombos && !loading && !error && !menu && <p>No public menus are available right now. Please check back soon.</p>}
+      {showCombos && <section aria-labelledby="combo-meals-heading">
+        <h2 id="combo-meals-heading">Combo Meals</h2>
+        <button type="button" className="button button-outline" onClick={reload}>Refresh menu and availability</button>
+        <div className="restaurant-menu-grid">{offers.map(offer => <ComboMealCard key={offer.line.comboId}
+          {...{ offer, cart, dispatch }} onAdded={setAdded} />)}</div>
+      </section>}
+      {!showCombos && menu && <>
         <h2>{menu.name}</h2>{menu.description && <p>{menu.description}</p>}
         {!menu.availability.available && <p className="dish-unavailable" role="status">{collectionAvailability(menu)} You can still browse the dishes.</p>}
         {!enabled && <p>{orderingMessage} You can still browse the menu.</p>}

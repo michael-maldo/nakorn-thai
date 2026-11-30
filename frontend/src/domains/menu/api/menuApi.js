@@ -104,3 +104,9 @@ export const getHomepageSettings = authorization => menuRequest('/staff/menu/hom
 export const saveHomepageSettings = (settings, authorization) => menuRequest('/staff/menu/homepage', {
   method: 'PUT', body: JSON.stringify(settings), authorization, csrf: true,
 });
+
+export async function getComboOffers(signal) {
+  const offers = await menuRequest('/menu/combos', { signal });
+  if (!Array.isArray(offers)) throw new Error('Combo Meals could not be loaded.');
+  return offers;
+}

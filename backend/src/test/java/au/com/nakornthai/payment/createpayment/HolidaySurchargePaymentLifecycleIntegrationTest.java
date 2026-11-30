@@ -10,6 +10,8 @@ import au.com.nakornthai.notification.orderconfirmation.SendOrderConfirmationHan
 import au.com.nakornthai.payment.infrastructure.PayPalPaymentProvider;
 import java.util.*;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -24,7 +26,7 @@ import tools.jackson.databind.*;
 @SpringBootTest(properties={"ONLINE_ORDERING_ENABLED=true","PAYPAL_ENABLED=true","PAYPAL_ENV=sandbox",
  "PAYPAL_CLIENT_ID=test-client-id","PAYPAL_CLIENT_SECRET=test-client-secret",
  "PAYID_ENABLED=true","PAYID_IDENTIFIER=merchant@example.test","PAYID_ACCOUNT_NAME=Test",
- "nakorn.holiday-surcharge.enabled=true","nakorn.quotation.signing-key-base64=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="})
+ "nakorn.holiday-surcharge.enabled=true","nakorn.combo-ordering.enabled=true","nakorn.quotation.signing-key-base64=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="})
 @AutoConfigureMockMvc @Transactional
 @EnabledIfEnvironmentVariable(named="DB_TEST_URL",matches=".+")
 class HolidaySurchargePaymentLifecycleIntegrationTest {
@@ -38,7 +40,7 @@ class HolidaySurchargePaymentLifecycleIntegrationTest {
  @Autowired au.com.nakornthai.payment.webhook.PayPalWebhookInbox inbox;
  @MockitoBean PayPalPaymentProvider paypal;
  @MockitoBean SendOrderConfirmationHandler notifications;
- UUID order, holiday, variation, collection, verification;
+ UUID order, holiday, variation, collection, verification, combo;
  final String token="a".repeat(64);
 
  @BeforeEach void fixture() {
@@ -58,10 +60,19 @@ class HolidaySurchargePaymentLifecycleIntegrationTest {
   jdbc.update("INSERT INTO menu_item_variation(id,menu_item_id,name,price_minor,is_default) VALUES (?,?,'Standard',8550,true)",variation,item);
   jdbc.update("INSERT INTO menu_collection(id,name,slug,status) VALUES (?,'Payment test',?,'PUBLISHED')",collection,"payment-"+collection);
   jdbc.update("INSERT INTO menu_collection_item(collection_id,menu_item_id) VALUES (?,?)",collection,item);
+  combo=UUID.randomUUID();
+  jdbc.update("""
+    INSERT INTO combo_meal(id,name,override_price_minor,active,display_order,created_at,updated_at)
+    VALUES (?,'Payment Combo',8550,true,0,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+    """,combo);
+  jdbc.update("INSERT INTO combo_meal_component VALUES (?,?,?,?,?,2,0)",
+    UUID.randomUUID(),combo,item,variation,collection);
   jdbc.update("INSERT INTO contact_verification(id,channel,destination_hash,created_at,expires_at,verified_at) VALUES (?,'SMS',?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP+INTERVAL '10 minutes',CURRENT_TIMESTAMP)",verification,au.com.nakornthai.notification.domain.ContactDestination.hash("SMS:+61400000000"));
  }
- void create(String method) throws Exception {
+ void create(String method) throws Exception { create(method, false); }
+ void create(String method, boolean comboOrder) throws Exception {
   String lines="[{\"variationId\":\"%s\",\"collectionId\":\"%s\",\"quantity\":1,\"expectedUnitPriceMinor\":8550,\"selectedOptions\":[]}]".formatted(variation,collection);
+  if (comboOrder) lines = "[{\"comboId\":\"%s\",\"quantity\":1}]".formatted(combo);
   String result=mvc.perform(post("/api/orders/quote").with(csrf()).contentType("application/json").content("{\"items\":"+lines+"}"))
    .andExpect(status().isOk()).andExpect(jsonPath("$.totalMinor").value(9833)).andReturn().getResponse().getContentAsString();
   String quote=json.readTree(result).path("quotationToken").asText();
@@ -71,6 +82,7 @@ class HolidaySurchargePaymentLifecycleIntegrationTest {
    .andExpect(jsonPath("$.financialSnapshot.baseTotalMinor").value(8550))
    .andExpect(jsonPath("$.financialSnapshot.holidaySurchargeMinor").value(1283));
   em.flush(); em.clear();
+  if (comboOrder) jdbc.update("DELETE FROM combo_meal WHERE id=?", combo);
  }
  JsonNode provider(String state,String amount,String currency) {
   var unit=new HashMap<String,Object>();unit.put("custom_id",order.toString());
@@ -90,8 +102,9 @@ class HolidaySurchargePaymentLifecycleIntegrationTest {
   assertEquals("Payment holiday",row.get("holiday_name"));
   assertEquals(0,new java.math.BigDecimal("15.00").compareTo((java.math.BigDecimal)row.get("holiday_surcharge_percentage")));
  }
- @Test void paypalCreationCaptureAndIdempotencyUsePersistedTotal() throws Exception {
-  create("PAYPAL");
+ @ParameterizedTest @ValueSource(booleans = {false, true})
+ void paypalCreationCaptureAndIdempotencyUsePersistedTotal(boolean comboOrder) throws Exception {
+  create("PAYPAL", comboOrder);
   jdbc.update("UPDATE restaurant_holiday_definition SET name='Renamed',active=false,surcharge_percentage=20 WHERE id=?",holiday);
   jdbc.update("DELETE FROM restaurant_holiday_definition WHERE id=?",holiday); em.clear();
   when(paypal.create(order,9833)).thenReturn(provider("CREATED","98.33","AUD"));
@@ -113,8 +126,9 @@ class HolidaySurchargePaymentLifecycleIntegrationTest {
   String body=json.writeValueAsString(Map.of("id",eventId,"event_type",type,"resource",Map.of("id",resource)));
   mvc.perform(post("/api/payments/paypal/webhook").contentType("application/json").content(body)).andExpect(status().isNoContent());
  }
- @Test void verifiedWebhookRejectsMismatchedCaptureAndAcceptsCorrectDuplicateOnce() throws Exception {
-  create("PAYPAL"); when(paypal.create(order,9833)).thenReturn(provider("CREATED","98.33","AUD"));start("PAYPAL");em.flush();
+ @ParameterizedTest @ValueSource(booleans = {false, true})
+ void verifiedWebhookRejectsMismatchedCaptureAndAcceptsCorrectDuplicateOnce(boolean comboOrder) throws Exception {
+  create("PAYPAL", comboOrder); when(paypal.create(order,9833)).thenReturn(provider("CREATED","98.33","AUD"));start("PAYPAL");em.flush();
   when(paypal.details("PP123")).thenReturn(provider("COMPLETED","98.33","AUD"));
   when(paypal.captureDetails("CAP1")).thenReturn(capture("85.50","AUD","COMPLETED"));
   String bad="WH-"+UUID.randomUUID();event(bad,"PAYMENT.CAPTURE.COMPLETED","CAP1");assertTrue(inbox.processOne());em.flush();
@@ -129,8 +143,9 @@ class HolidaySurchargePaymentLifecycleIntegrationTest {
   assertEquals(1,jdbc.queryForObject("SELECT count(*) FROM paypal_webhook_event WHERE event_id=?",Integer.class,good));
   snapshot();
  }
- @Test void cancellationAndExternalFullRefundPreserveSnapshot() throws Exception {
-  create("PAYPAL");when(paypal.create(order,9833)).thenReturn(provider("CREATED","98.33","AUD"));start("PAYPAL");
+ @ParameterizedTest @ValueSource(booleans = {false, true})
+ void cancellationAndExternalFullRefundPreserveSnapshot(boolean comboOrder) throws Exception {
+  create("PAYPAL", comboOrder);when(paypal.create(order,9833)).thenReturn(provider("CREATED","98.33","AUD"));start("PAYPAL");
   when(paypal.details("PP123")).thenReturn(provider("APPROVED","98.33","AUD"),provider("COMPLETED","98.33","AUD"));
   when(paypal.capture("PP123",order)).thenReturn(provider("COMPLETED","98.33","AUD"));
   mvc.perform(post("/api/payments/"+order+"/check").with(csrf()).header("X-Order-Token",token)).andExpect(status().isOk()).andExpect(jsonPath("$.paid").value(true));
@@ -172,8 +187,9 @@ class HolidaySurchargePaymentLifecycleIntegrationTest {
   assertEquals(1000L,jdbc.queryForObject("SELECT amount_minor FROM paypal_refund WHERE provider_refund_id='RFPART'",Long.class));
   snapshot();
  }
- @Test void wrongProviderAmountAndCurrencyNeverMarkPaid() throws Exception {
-  create("PAYPAL"); when(paypal.create(order,9833)).thenReturn(provider("CREATED","98.33","AUD"));start("PAYPAL");
+ @ParameterizedTest @ValueSource(booleans = {false, true})
+ void wrongProviderAmountAndCurrencyNeverMarkPaid(boolean comboOrder) throws Exception {
+  create("PAYPAL", comboOrder); when(paypal.create(order,9833)).thenReturn(provider("CREATED","98.33","AUD"));start("PAYPAL");
   for(String[] bad:List.of(new String[]{"85.50","AUD"},new String[]{"102.60","AUD"},new String[]{"98.33","USD"})){
    when(paypal.details("PP123")).thenReturn(provider("APPROVED",bad[0],bad[1]));
    mvc.perform(post("/api/payments/"+order+"/check").with(csrf()).header("X-Order-Token",token)).andExpect(status().isConflict());
@@ -200,8 +216,9 @@ class HolidaySurchargePaymentLifecycleIntegrationTest {
   em.flush();assertEquals("NONE",jdbc.queryForObject("SELECT refund_status FROM restaurant_order WHERE id=?",String.class,order));
   snapshot();verify(paypal,never()).create(any(),anyLong());
  }
- @Test void payAtRestaurantShowsFinalTotalAndNoProviderRequest() throws Exception {
-  create("PAY_AT_RESTAURANT");
+ @ParameterizedTest @ValueSource(booleans = {false, true})
+ void payAtRestaurantShowsFinalTotalAndNoProviderRequest(boolean comboOrder) throws Exception {
+  create("PAY_AT_RESTAURANT", comboOrder);
   jdbc.update("UPDATE restaurant_holiday_definition SET name='Changed',active=false,surcharge_percentage=20 WHERE id=?",holiday);em.clear();
   mvc.perform(get("/api/staff/orders/"+order).with(user("front").roles("FOH"))).andExpect(status().isOk())
    .andExpect(jsonPath("$.totalMinor").value(9833)).andExpect(jsonPath("$.financialSnapshot.holidaySurchargeMinor").value(1283));

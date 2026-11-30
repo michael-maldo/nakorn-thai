@@ -1,3 +1,4 @@
+import CheckoutSummary from '../components/CheckoutSummary.jsx';
 import { useCallback } from 'react';
 import { getReadOnlyOrder } from '../api/orderApi';
 import OrderTrackingStatus from '../components/OrderTrackingStatus';
@@ -5,6 +6,11 @@ import FinancialSummary from '../components/FinancialSummary.jsx';
 import TrackingLayout from '../components/TrackingLayout';
 import useTrackedOrder from '../hooks/useTrackedOrder';
 
+const paymentLabels = {
+  PAID: 'Paid', PAYMENT_DUE: 'Pay at the restaurant', PENDING: 'Payment pending',
+  REVIEW_REQUIRED: 'Payment under review', REFUND_REQUIRED: 'Refund required',
+  REFUND_COMPLETED: 'Refunded', REFUND_MANUAL_REVIEW: 'Refund under review',
+};
 const money = (minor) => 'AUD ' + (minor / 100).toFixed(2);
 
 export default function ReadOnlyOrderTrackingPage({ token }) {
@@ -29,7 +35,9 @@ export default function ReadOnlyOrderTrackingPage({ token }) {
           </li>)}</ul>}
           <p>Line total: {money(item.lineTotalMinor)}</p>
         </article>)}
+        {(order.comboLines ?? []).map(line => <article className="tracking-item" key={line.comboId}><CheckoutSummary line={line} historical compact /></article>)}
         <FinancialSummary {...order} />
+        {order.comboLines?.length > 0 && paymentLabels[order.paymentStatus] && <p>Payment {paymentLabels[order.paymentStatus]}</p>}
         {order.customerInstructions && <><h3>Your instructions</h3><p className="tracking-instructions">{order.customerInstructions}</p></>}
       </section>
     </>}

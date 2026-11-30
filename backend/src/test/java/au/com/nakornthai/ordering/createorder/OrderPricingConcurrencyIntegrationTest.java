@@ -1,7 +1,8 @@
 package au.com.nakornthai.ordering.createorder;
 
 import static org.junit.jupiter.api.Assertions.*;
-import au.com.nakornthai.menu.infrastructure.MenuCatalogLock;
+import au.com.nakornthai.menu.managecombo.ComboMealRequest;
+import au.com.nakornthai.menu.managecombo.ComboMealService;
 import au.com.nakornthai.restaurant.availability.RestaurantAvailabilityService;
 import au.com.nakornthai.restaurant.holidays.*;
 import jakarta.persistence.EntityManager;
@@ -20,7 +21,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-@SpringBootTest(properties={"spring.datasource.hikari.maximum-pool-size=4", "ONLINE_ORDERING_ENABLED=true", "nakorn.holiday-surcharge.enabled=true",
+@SpringBootTest(properties={"spring.datasource.hikari.maximum-pool-size=4", "ONLINE_ORDERING_ENABLED=true", "nakorn.holiday-surcharge.enabled=true", "nakorn.combo-ordering.enabled=true",
         "nakorn.quotation.signing-key-base64=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="})
 @EnabledIfEnvironmentVariable(named="DB_TEST_URL", matches=".+")
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -39,9 +40,10 @@ class OrderPricingConcurrencyIntegrationTest {
     @Autowired au.com.nakornthai.menu.infrastructure.MenuAdminService menu;
     @Autowired au.com.nakornthai.restaurant.openinghours.OpeningHoursHandler scheduling;
     @org.springframework.test.context.bean.override.mockito.MockitoSpyBean QuotationService quotations;
+    @Autowired ComboMealService combos;
     @Autowired QuotationController quotation;
     @Autowired CreateOrderHandler orders;
-    private UUID holiday, order, verification, category, item, variation, collection;
+    private UUID holiday, order, verification, category, item, variation, collection, combo;
     private HolidayDefinitionResponse initial;
     private LocalDate today;
     private List<CreateOrderRequest.Line> items;
@@ -81,6 +83,13 @@ class OrderPricingConcurrencyIntegrationTest {
         jdbc.update("INSERT INTO menu_item_variation(id,menu_item_id,name,price_minor,is_default) VALUES (?,?,'Standard',8550,true)",variation,item);
         jdbc.update("INSERT INTO menu_collection(id,name,slug,status) VALUES (?,'Concurrent',?,'PUBLISHED')",collection,"concurrent-"+collection);
         jdbc.update("INSERT INTO menu_collection_item(collection_id,menu_item_id) VALUES (?,?)",collection,item);
+        combo=UUID.randomUUID();
+        jdbc.update("""
+                INSERT INTO combo_meal(id,name,override_price_minor,active,display_order,created_at,updated_at)
+                VALUES (?,'Concurrent Combo',8550,true,0,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)
+                """, combo);
+        jdbc.update("INSERT INTO combo_meal_component VALUES (?,?,?,?,?,2,0)", UUID.randomUUID(), combo,
+                item, variation, collection);
         today=LocalDate.now(ZoneId.of("Australia/Melbourne"));
         initial=holidays.save(null,new HolidayDefinitionRequest("Concurrent "+UUID.randomUUID(),today.minusDays(1),today.plusDays(1),HolidayRecurrence.ONE_TIME,null,true,null,new BigDecimal("15.00")));
         holiday=initial.id(); order=UUID.randomUUID(); verification=UUID.randomUUID();
@@ -100,6 +109,7 @@ class OrderPricingConcurrencyIntegrationTest {
             jdbc.update("DELETE FROM restaurant_order_item WHERE order_id=?",order);
             jdbc.update("DELETE FROM restaurant_order WHERE id=?",order);
         }
+        if (combo != null) jdbc.update("DELETE FROM combo_meal WHERE id=?", combo);
         if (item != null) {
             jdbc.update("DELETE FROM menu_collection_item WHERE menu_item_id=?",item);
             jdbc.update("DELETE FROM menu_item_variation WHERE menu_item_id=?",item);
@@ -117,7 +127,12 @@ class OrderPricingConcurrencyIntegrationTest {
         return new CreateOrderRequest(order,"a".repeat(64),"Test","0400000000","",items,null,null,verification,quote.quotationToken());
     }
     private void updateConfiguration(String change) {
-        if (change.startsWith("HOLIDAY")) {
+        if (change.startsWith("COMBO")) {
+            int quantity = change.equals("COMBO_QUANTITY") ? 3 : 2;
+            long price = change.equals("COMBO_OVERRIDE") ? 8000 : 8550;
+            combos.save(combo, new ComboMealRequest(combo, "Concurrent Combo", "", null, price, true, 0, 0L,
+                    List.of(new ComboMealRequest.Component(variation, collection, quantity, List.of()))));
+        } else if (change.startsWith("HOLIDAY")) {
             boolean deactivate=change.equals("HOLIDAY_ACTIVE");
             holidays.save(holiday,new HolidayDefinitionRequest(initial.name(),initial.startDate(),initial.endDate(),
                     initial.recurrence(),initial.notes(),!deactivate,initial.version(),new BigDecimal(deactivate ? "15.00" : "20.00")));
@@ -137,6 +152,11 @@ class OrderPricingConcurrencyIntegrationTest {
             menu.update(item,request);
         }
     }
+    private void selectCombo(String change) {
+        if (change.startsWith("COMBO"))
+            items = List.of(new CreateOrderRequest.Line(null, 1, null, null, List.of(), combo));
+    }
+
     @Test void rollbackRemovesOrderEventAndVerificationConsumption() throws Exception {
         var request=quoted();
         var response=workers.submit(() -> tx().execute(status -> {
@@ -150,8 +170,9 @@ class OrderPricingConcurrencyIntegrationTest {
         assertNull(jdbc.queryForObject("SELECT consumed_order_id FROM contact_verification WHERE id=?",UUID.class,verification));
     }
     @org.junit.jupiter.params.ParameterizedTest
-    @org.junit.jupiter.params.provider.ValueSource(strings = {"HOLIDAY_RATE", "HOLIDAY_ACTIVE", "MENU_PRICE", "MENU_ACTIVE", "TIMEZONE", "SCHEDULE"})
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"HOLIDAY_RATE", "HOLIDAY_ACTIVE", "MENU_PRICE", "MENU_ACTIVE", "TIMEZONE", "SCHEDULE", "COMBO_QUANTITY", "COMBO_OVERRIDE"})
     void committedChangeRejectsOldQuoteWithoutSideEffects(String change) throws Exception {
+        selectCombo(change);
         var request=quoted();
         workers.submit(() -> updateConfiguration(change)).get(15,TimeUnit.SECONDS);
         var failure=workers.submit(() -> assertThrows(RuntimeException.class,()->orders.handle(request))).get(15,TimeUnit.SECONDS);
@@ -162,8 +183,9 @@ class OrderPricingConcurrencyIntegrationTest {
         assertNull(jdbc.queryForObject("SELECT consumed_order_id FROM contact_verification WHERE id=?",UUID.class,verification));
     }
     @org.junit.jupiter.params.ParameterizedTest
-    @org.junit.jupiter.params.provider.ValueSource(strings = {"HOLIDAY_RATE", "HOLIDAY_ACTIVE", "MENU_PRICE", "MENU_ACTIVE", "TIMEZONE", "SCHEDULE"})
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"HOLIDAY_RATE", "HOLIDAY_ACTIVE", "MENU_PRICE", "MENU_ACTIVE", "TIMEZONE", "SCHEDULE", "COMBO_QUANTITY", "COMBO_OVERRIDE"})
     void checkoutLocksBlockChangeAndPreserveConfirmedSnapshot(String change) throws Exception {
+        selectCombo(change);
         var request=quoted();
         var held=new CountDownLatch(1); var release=new CountDownLatch(1); var adminStarted=new CountDownLatch(1);
         var checkoutPid=new AtomicInteger(); var adminPid=new AtomicInteger();
@@ -201,6 +223,15 @@ class OrderPricingConcurrencyIntegrationTest {
             assertEquals(0,new BigDecimal("15.00").compareTo((BigDecimal)financial.get("holiday_surcharge_percentage")));
             assertEquals(1283L,((Number)financial.get("holiday_surcharge_minor")).longValue());
             assertEquals(9833L,((Number)financial.get("total_minor")).longValue());
+            if (change.startsWith("COMBO")) {
+                assertEquals(2, jdbc.queryForObject("""
+                        SELECT (combo_lines->0->'components'->0->>'quantity')::int FROM restaurant_order WHERE id=?
+                        """, Integer.class, order));
+                assertEquals(8550L, jdbc.queryForObject("""
+                        SELECT (combo_lines->0->>'unitPriceMinor')::bigint FROM restaurant_order WHERE id=?
+                        """, Long.class, order));
+                assertEquals(9833L, orders.handle(request).totalMinor());
+            }
             var updated=holidays.list().stream().filter(h->h.id().equals(holiday)).findFirst().orElseThrow();
             assertEquals(!change.equals("HOLIDAY_ACTIVE"),updated.active());
             assertEquals(0,new BigDecimal(change.equals("HOLIDAY_RATE") ? "20.00" : "15.00").compareTo(updated.surchargePercentage()));

@@ -21,7 +21,7 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.ignoringRequestMatchers(request -> "POST".equals(request.getMethod()) && (request.getContextPath()+"/api/payments/paypal/webhook").equals(request.getRequestURI())))
                 .authorizeHttpRequests(authorize -> authorize
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/menu/homepage", "/api/menu/collections", "/api/menu/collections/*/items",
+                        .requestMatchers(HttpMethod.GET, "/api/menu/homepage", "/api/menu/combos", "/api/menu/collections", "/api/menu/collections/*/items",
                                 "/media/menu/*", "/actuator/health", "/actuator/prometheus").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/order-tracking", "/api/integrations/google/callback",
                                 "/api/public/google-reviews").permitAll()

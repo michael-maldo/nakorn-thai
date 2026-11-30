@@ -33,6 +33,8 @@ public class QuotationService {
         }
     }
 
+    public boolean isConfigured() { return tokens != null; }
+
     private QuotationTokens configured() {
         if (tokens == null) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Quotation service unavailable");
         return tokens;
@@ -40,7 +42,7 @@ public class QuotationService {
 
     public QuotationTokens.Issued issue(byte[] fingerprint) { return configured().issue(fingerprint); }
     public QuotationTokens.Issued issue(EffectiveOrderPricing.Result pricing) {
-        if (tokens == null && !pricing.surchargeEnabled()) {
+        if (tokens == null && !pricing.requiresQuotation()) {
             return new QuotationTokens.Issued(null, clock.instant().plus(validity));
         }
         return issue(pricing.fingerprint());

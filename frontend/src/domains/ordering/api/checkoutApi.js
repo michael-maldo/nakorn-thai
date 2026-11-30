@@ -4,7 +4,7 @@ import { createCartLine, configurationKey, orderLines } from '../model/cartModel
 import { getOrder, submitOrder } from './orderApi.js';
 
 export async function refreshCartPrices(cart) {
-  const collections = await getMenuCollections();
+  const collections = cart.every(line => line.comboId) ? [] : await getMenuCollections();
   const selectedIds = new Set(cart.map((line) => line.collectionId));
   const menus = new Map(await Promise.all(collections.filter((collection) => selectedIds.has(collection.id)).map(async (collection) => {
     try {
@@ -18,6 +18,7 @@ export async function refreshCartPrices(cart) {
     }
   })));
   return cart.map((line) => {
+    if (line.comboId) return line;
     const collection = collections.find((entry) => entry.id === line.collectionId);
     const menu = menus.get(line.collectionId);
     const unavailable = (issue) => ({ ...line, issue });
@@ -41,6 +42,7 @@ function reviewError(message, lines) {
 }
 
 function displayedTerms(line) {
+  if (line.comboId) return line.comboId;
   return JSON.stringify([line.collectionName, line.dishName, line.variationName, line.basePriceMinor, line.unitPriceMinor,
     line.selectedOptions.map(({ optionId, quantity, optionName, optionGroupName, priceDeltaMinor }) =>
       [optionId, quantity, optionName, optionGroupName, priceDeltaMinor])]);
@@ -64,6 +66,7 @@ export async function resumeOrder(payload, cart = []) {
     pendingLines = payload.items.map((line) => {
       const key = configurationKey(line);
       const previous = cart.find((entry) => entry.key === key);
+      if (line.comboId) return { ...previous, ...line, key, issue: '', unitPriceMinor: previous?.unitPriceMinor ?? 0 };
       return { ...previous, ...line, key, issue: '', unitPriceMinor: line.expectedUnitPriceMinor,
         dishName: previous?.dishName ?? 'Saved dish', selectedOptions: previous?.selectedOptions ?? line.selectedOptions ?? [] };
     });

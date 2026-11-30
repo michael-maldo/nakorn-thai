@@ -9,7 +9,7 @@ export default function CartDock() {
   const dialog = useRef(null);
   const trigger = useRef(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [inCheckout, setInCheckout] = useState(() => window.location.hash.split('?')[0] === '#/checkout');
+  const [inCheckout, setInCheckout] = useState(() => ['#/cart', '#/checkout'].includes(window.location.hash.split('?')[0]));
   const [enabled, setEnabled] = useState(null);
   const [orderingMessage, setOrderingMessage] = useState('Online ordering is closed or unavailable.');
   const count = cart.reduce((sum, line) => sum + line.quantity, 0);
@@ -21,7 +21,7 @@ export default function CartDock() {
   useEffect(() => {
     const close = () => {
       dialog.current?.close();
-      setInCheckout(window.location.hash.split('?')[0] === '#/checkout');
+      setInCheckout(['#/cart', '#/checkout'].includes(window.location.hash.split('?')[0]));
     };
     window.addEventListener('hashchange', close);
     return () => window.removeEventListener('hashchange', close);
@@ -47,6 +47,7 @@ export default function CartDock() {
     <dialog ref={dialog} className="cart-dialog" aria-labelledby="cart-dialog-title" onClose={() => { setDrawerOpen(false); trigger.current?.focus(); }} onClick={(event) => { if (event.target === dialog.current) dialog.current.close(); }}>
       <div className="cart-dialog-heading"><h2 id="cart-dialog-title">Your shopping cart</h2><button type="button" autoFocus onClick={() => dialog.current.close()} aria-label="Close shopping cart">Close ×</button></div>
       <p>{enabled === null ? 'Checking ordering availability…' : enabled ? 'Order for pickup. Staff will confirm your order. Review pricing and choose how to pay at checkout.' : `${orderingMessage} Your cart is saved.`}</p>
+      <a href="#/cart">View full cart</a>
       <Cart checkoutEnabled={enabled === true} open={drawerOpen} />
     </dialog>
   </>;

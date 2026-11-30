@@ -46,7 +46,8 @@ export default function OrderConfirmationPage() {
       {order.estimatedReadyAt && !['CANCELLED','COMPLETED'].includes(order.status) && <p>Estimated pickup: {new Date(order.estimatedReadyAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>}
       {order.cancellationReason && <p>{order.cancellationReason}</p>}
       <div className="checkout-pickup"><h3>Pickup at Nakorn Thai</h3><p>233 Glenferrie Rd<br />Malvern VIC 3144</p></div></section>
-      <section aria-label="Order summary"><h3>Your order</h3>{order.items.map((line,index) => <div className="checkout-item" key={line.id ?? index}><CheckoutSummary line={line} historical compact /></div>)}
+      <section aria-label="Order summary"><h3>Your order</h3>
+      {(order.comboLines ?? []).map(line => <div className="checkout-item" key={line.comboId}><CheckoutSummary line={line} historical compact /></div>)}{order.items.map((line,index) => <div className="checkout-item" key={line.id ?? index}><CheckoutSummary line={line} historical compact /></div>)}
       <FinancialSummary {...order} /></section></div>
       <details className="receipt-tracking"><summary>Keep your order reference &amp; tracking details</summary><p>Full order ID: <strong>{order.id}</strong></p><p>If you received a confirmation email, use its private tracking link. <a href="#contact">Contact Nakorn Thai for order help</a> if you cannot access the link.</p></details>
     </section>}

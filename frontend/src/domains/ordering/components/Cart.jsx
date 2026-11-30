@@ -1,3 +1,5 @@
+import { acceptComboChanges } from '../model/cartModel.js';
+import ComboQuoteReview from './ComboQuoteReview.jsx';
 import { useEffect, useState } from 'react';
 import { useCart } from '../model/CartContext';
 import { cartTotal, money } from '../model/cartReducer';
@@ -80,9 +82,9 @@ function QuantityInput({ quantity, onCommit }) {
 
 
 
-export default function Cart({ checkoutEnabled = true, open = true }) {
+export default function Cart({ checkoutEnabled = true, open = true, full = false }) {
   const { cart, dispatch } = useCart();
-  const { quotation, quoteError, refreshQuotation } = useCartQuotation(cart, checkoutEnabled && open);
+  const { quotation, quoteError, refreshQuotation, changes } = useCartQuotation(cart, checkoutEnabled && open);
   const [expired, setExpired] = useState(null);
   useEffect(() => {
     if (!quotation) return;
@@ -90,32 +92,37 @@ export default function Cart({ checkoutEnabled = true, open = true }) {
     return () => clearTimeout(timer);
   }, [quotation]);
   const currentQuote = quotation && expired !== quotation ? quotation : null;
+  const hasCombos = cart.some(line => line.comboId);
+  const canCheckout = checkoutEnabled && (!hasCombos || (currentQuote?.quotationToken && !changes.length));
   return <section className="order-panel" aria-label="Your pickup order">
-    <h2>Your pickup order</h2>
-    {!cart.length ? <p>Your cart is empty. Add a dish to get started.</p> : <>
-      {cart.map((line) => <div className="cart-line" key={line.key}>
-        <CheckoutSummary line={line} />
-        <label>Quantity for {line.dishName}
-            <QuantityInput
-                quantity={line.quantity}
-                onCommit={(quantity) =>
-                  dispatch({
-                    type: 'quantity',
-                    id: line.key,
-                    quantity
-                  })
-                }
-  />
-        </label>
-        <strong>{money(line.unitPriceMinor * line.quantity)}</strong>
-        <button type="button" onClick={() => dispatch({ type: 'remove', id: line.key })}>Remove</button>
-      </div>)}
-      <div aria-live="polite">{currentQuote ? <FinancialSummary {...currentQuote} /> : <>
-        <p>Estimated subtotal {money(cartTotal(cart))}</p>
-        {checkoutEnabled && <p>{quoteError || (quotation ? 'This quotation expired.' : 'Checking current prices…')}</p>}
-        {checkoutEnabled && (quotation || quoteError) && <button type="button" onClick={refreshQuotation}>Request a new quote</button>}
-      </>}</div>
-      {checkoutEnabled && <a className="button button-primary" href="#/checkout">{cart.some((line) => line.issue) ? 'Review cart at checkout' : 'Checkout for pickup'}</a>}
-    </>}
+    {!full && <h2>Your pickup order</h2>}
+    {!cart.length ? <p>Your cart is empty. Add a dish to get started.</p> :
+      <div className={full ? 'checkout-layout' : undefined}>
+        <div>
+          {cart.map(line => <div className="cart-line" key={line.key}>
+            <CheckoutSummary line={line} />
+            <label>Quantity for {line.dishName}
+              <QuantityInput quantity={line.quantity} onCommit={quantity =>
+                dispatch({ type: 'quantity', id: line.key, quantity })} />
+            </label>
+            {!line.comboId && <strong>{money(line.unitPriceMinor * line.quantity)}</strong>}
+            <button type="button" aria-label={`Remove ${line.dishName}`}
+              onClick={() => dispatch({ type: 'remove', id: line.key })}>Remove</button>
+          </div>)}
+        </div>
+        <div>
+          <ComboQuoteReview changes={changes}
+            onReview={() => dispatch({ type: 'replace', lines: acceptComboChanges(cart, changes) })}
+            onRemove={id => dispatch({ type: 'remove', id })} />
+          <div aria-live="polite">{currentQuote ? <FinancialSummary {...currentQuote} /> : <>
+            <p>Estimated subtotal {money(cartTotal(cart))}</p>
+            {checkoutEnabled && <p>{quoteError || (quotation ? 'This quotation expired.' : 'Checking current prices…')}</p>}
+            {checkoutEnabled && (quotation || quoteError) && <button type="button" onClick={refreshQuotation}>Request a new quote</button>}
+          </>}</div>
+          {canCheckout && <a className="button button-primary" href="#/checkout">
+            {cart.some(line => line.issue) ? 'Review cart at checkout' : 'Checkout for pickup'}
+          </a>}
+        </div>
+      </div>}
   </section>;
 }
