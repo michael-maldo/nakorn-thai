@@ -36,6 +36,9 @@ public class OrderJpaEntity {
     @Column(length=500) private String cancellationReason;
     @Column(nullable=false) private Instant createdAt;
     @Column(nullable=false) private Instant updatedAt;
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
+    @Column(nullable=false, updatable=false, columnDefinition="jsonb")
+    private List<OrderComboSnapshot> comboLines = List.of();
     @OneToMany(mappedBy="order", cascade=CascadeType.PERSIST)
     private List<OrderItemJpaEntity> items = new ArrayList<>();
 }

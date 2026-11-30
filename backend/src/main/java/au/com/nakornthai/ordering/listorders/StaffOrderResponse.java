@@ -29,7 +29,8 @@ public record StaffOrderResponse(
     String refundStatus,
     boolean paymentReviewRequired,
     long subtotalMinor,
-    OrderFinancialSnapshot financialSnapshot) {
+    OrderFinancialSnapshot financialSnapshot,
+    List<au.com.nakornthai.ordering.infrastructure.OrderComboSnapshot> comboLines) {
 
   public record Line(
       String dishName,

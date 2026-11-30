@@ -77,6 +77,11 @@ public class CreateOrderHandler {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "This checkout was already submitted with different details");
             return mapper.map(existing, false);
         }
+        boolean hasCombos = request.items().stream().anyMatch(line -> line.comboId() != null);
+        if (hasCombos && "PAYID".equals(paymentMethod))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Select PayPal or Pay in Store for Combo Meals");
+        if (hasCombos && effectivePricing == null)
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Quotation service unavailable");
         String phone=ContactDestination.normalizeMobile(request.phone());
         ordering.requireAcceptingOrders();
         var config=configuration==null?null:configuration.snapshot();
@@ -115,7 +120,7 @@ public class CreateOrderHandler {
                     case EXPIRED -> throw new QuotationException("QUOTATION_EXPIRED");
                     case CHANGED -> throw new QuotationException("QUOTATION_STALE");
                 }
-            } else if (priced.surchargeEnabled()) {
+            } else if (priced.requiresQuotation()) {
                 throw new QuotationException("QUOTATION_REQUIRED");
             }
             var financial = priced.financial();
@@ -127,6 +132,7 @@ public class CreateOrderHandler {
             order.setHolidayApplicableDate(financial.holidayApplicableDate());
             order.setTotalMinor(priced.totalMinor());
             order.getItems().addAll(priced.items().items());
+            order.setComboLines(priced.items().combos());
         }
         boolean verified=verification.consumeForOrder(request.phoneVerificationId(),phone,request.requestId());
         order.setPhoneVerified(verified);
@@ -140,7 +146,7 @@ public class CreateOrderHandler {
     }
     static String fingerprintLines(CreateOrderRequest request) {
         // Preserve the old record representation solely for legacy replays.
-        if (request.items().stream().allMatch(l -> l.collectionId() == null && l.selectedOptions().isEmpty()))
+        if (request.items().stream().allMatch(l -> l.comboId() == null && l.collectionId() == null && l.selectedOptions().isEmpty()))
             return request.items().stream().map(l -> "Line[variationId=" + l.variationId() + ", quantity=" + l.quantity()
                     + ", expectedUnitPriceMinor=" + l.expectedUnitPriceMinor() + "]")
                     .collect(java.util.stream.Collectors.joining(", ", "[", "]"));

@@ -6,6 +6,7 @@ export const LEGACY_CART_MESSAGE = 'The menu has changed. Some saved cart items 
 const validMinor = (amount) => Number.isSafeInteger(amount) && amount >= 0;
 
 export function configurationKey(line) {
+  if (line.comboId && typeof line.comboId === 'string') return `combo:${line.comboId.toLowerCase()}`;
   if (typeof line.collectionId !== 'string' || !line.collectionId || typeof line.variationId !== 'string' || !line.variationId)
     throw new Error('Choose this dish from the current menu again.');
   return JSON.stringify([line.collectionId.toLowerCase(), line.variationId.toLowerCase(),
@@ -34,6 +35,7 @@ export function orderLines(cart) {
     totalMinor += line.unitPriceMinor * line.quantity;
     if (!Number.isSafeInteger(totalMinor)) throw new Error('This cart total cannot be displayed accurately. Please reduce your order.');
     seen.add(key);
+    if (line.comboId) return { comboId: line.comboId, quantity: line.quantity };
     return { collectionId: line.collectionId, variationId: line.variationId, quantity: line.quantity,
       expectedUnitPriceMinor: line.unitPriceMinor, selectedOptions: normalizeSelectedOptions(line.selectedOptions) };
   });
@@ -51,7 +53,13 @@ export function restoreCart(raw) {
     for (const line of candidates) {
       try {
         const key = configurationKey(line);
-        if (![line.dishName, line.variationName, line.collectionName, line.collectionSlug].every((value) => typeof value === 'string')
+        if (line.comboId) {
+          if (!validMinor(line.unitPriceMinor) || !validMinor(line.standardUnitPriceMinor)
+            || typeof line.name !== 'string' || !Number.isInteger(line.quantity) || line.quantity < 1 || line.quantity > 20
+            || !Array.isArray(line.components) || !line.components.length
+            || line.components.some(component => typeof component.itemName !== 'string'
+              || !Number.isInteger(component.quantityPerCombo) || !Array.isArray(component.options))) throw new Error('Invalid Combo Meal');
+        } else if (![line.dishName, line.variationName, line.collectionName, line.collectionSlug].every((value) => typeof value === 'string')
           || !validMinor(line.basePriceMinor) || !validMinor(line.unitPriceMinor)
           || !Number.isInteger(line.quantity) || line.quantity < 1 || line.quantity > 20
           || !Array.isArray(line.selectedOptions)
@@ -73,3 +81,25 @@ export function restoreCart(raw) {
 }
 
 export function serializeCart(lines) { return JSON.stringify({ version: CART_VERSION, lines }); }
+
+function comboTerms(line) {
+  return JSON.stringify([line.name, line.standardUnitPriceMinor, line.overridePriceMinor, line.unitPriceMinor,
+    line.components.map(component => [component.componentId, component.itemId, component.itemName,
+      component.variationId, component.variationName, component.collectionId, component.collectionName,
+      component.quantityPerCombo, component.unitPriceMinor, component.options.map(option =>
+        [option.optionId, option.name, option.groupName, option.deltaMinor, option.quantityPerComponent])])]);
+}
+
+export function changedCombos(cart, quoted) {
+  return quoted.flatMap(updated => {
+    const previous = cart.find(line => line.comboId === updated.comboId);
+    return previous && comboTerms(previous) !== comboTerms(updated) ? [{ previous, updated }] : [];
+  });
+}
+
+export function acceptComboChanges(cart, changes) {
+  const updated = new Map(changes.map(change => [change.previous.comboId, change.updated]));
+  return cart.map(line => updated.has(line.comboId)
+    ? { ...line, ...updated.get(line.comboId), dishName: updated.get(line.comboId).name, issue: '' }
+    : line);
+}

@@ -1,3 +1,5 @@
+import { acceptComboChanges } from '../model/cartModel.js';
+import ComboQuoteReview from '../components/ComboQuoteReview.jsx';
 import AustralianMobileInput from '../../../shared/components/AustralianMobileInput.jsx';
 import { observeOptions } from '../../restaurant/model/observeOptions.js';
 import ContactVerification from '../../notification/components/ContactVerification.jsx';
@@ -37,10 +39,11 @@ export default function CheckoutPage() {
   const [paymentOptionsError,setPaymentOptionsError]=useState(''),[orderingOptionsError,setOrderingOptionsError]=useState('');
   const [paymentOptions, setPaymentOptions] = useState({});
   const [now,setNow]=useState(Date.now());
-  const { quotation, quoteError, refreshQuotation } = useCartQuotation(cart, !pending && enabled);
+  const { quotation, quoteError, refreshQuotation, changes } = useCartQuotation(cart, !pending && enabled);
   const [confirmedQuote, setConfirmedQuote] = useState(null);
   const currentQuote = quotation && Date.parse(quotation.expiresAt) > now ? quotation : null;
-  const confirmed = !!currentQuote && confirmedQuote === currentQuote;
+  const comboReviewRequired = cart.some(line => line.comboId) && (!currentQuote?.quotationToken || changes.length > 0);
+  const confirmed = !comboReviewRequired && !!currentQuote && confirmedQuote === currentQuote;
   const currentCart = useRef(cart);
   currentCart.current = cart;
   const summaryCart=busy&&!cart.length?lastCart.current:cart;
@@ -78,7 +81,7 @@ export default function CheckoutPage() {
       const previous = cart.find((entry) => entry.key === line.key);
       return line.issue && previous ? { ...previous, issue: line.issue } : line;
     });
-    if (merged.every((line) => typeof line.basePriceMinor === 'number' && line.collectionName))
+    if (merged.every((line) => line.comboId || (typeof line.basePriceMinor === 'number' && line.collectionName)))
       dispatch({ type: 'replace', lines: merged });
   }
   async function refresh() {
@@ -135,7 +138,9 @@ export default function CheckoutPage() {
       <aside className="order-panel checkout-summary" aria-label="Order summary"><h2>Your order</h2>
         {summaryCart.map((line) => <div className="checkout-item" key={line.key}><CheckoutSummary line={line} compact />
           {!pending&&<button className="checkout-text-button" type="button" disabled={busy} onClick={() => dispatch({ type: 'remove', id: line.key })}>Remove {line.dishName}</button>}</div>)}
-        <div aria-live="polite">{currentQuote ? <FinancialSummary {...currentQuote} /> : !pending && <>
+        <ComboQuoteReview changes={changes} onReview={() => dispatch({ type: 'replace', lines: acceptComboChanges(cart, changes) })}
+        onRemove={id => dispatch({ type: 'remove', id })} />
+      <div aria-live="polite">{currentQuote ? <FinancialSummary {...currentQuote} /> : !pending && <>
           <p>Estimated subtotal {money(cartTotal(summaryCart))}</p>
           {enabled && <p>{quoteError || (quotation ? 'This quotation expired.' : 'Checking current prices…')}</p>}
           {(quoteError || quotation) && <button type="button" disabled={busy} onClick={refreshQuotation}>Request a new quote</button>}
@@ -154,7 +159,7 @@ export default function CheckoutPage() {
           {[['PAY_AT_RESTAURANT','Pay in Store','Pay at the restaurant when you collect your order.',paymentOptions.payAtRestaurant],['PAYPAL','PayPal','Approve your payment securely on PayPal’s website.',paymentOptions.paypal]].filter(option=>option[3]===true).map(([value,label,description])=><label className="checkout-payment-choice" key={value}><input type="radio" name="paymentMethod" value={value} checked={paymentMethod===value} onChange={()=>setPaymentMethod(value)} disabled={busy} /><span><strong>{label}</strong><small>{description}</small></span></label>)}
         </fieldset>
       </>}
-      {!pending && <label className="checkout-quote-confirm"><input type="checkbox" checked={confirmed} disabled={busy || !currentQuote} onChange={e=>setConfirmedQuote(e.target.checked ? currentQuote : null)} /> <span>I confirm the quoted total{currentQuote ? ` of ${money(currentQuote.totalMinor)}` : ''}.</span></label>}
+      {!pending && <label className="checkout-quote-confirm"><input type="checkbox" checked={confirmed} disabled={busy || !currentQuote || comboReviewRequired} onChange={e=>setConfirmedQuote(e.target.checked ? currentQuote : null)} /> <span>I confirm the quoted total{currentQuote ? ` of ${money(currentQuote.totalMinor)}` : ''}.</span></label>}
       <button className="button button-primary checkout-submit" disabled={busy || (!pending && (!enabled || !paymentMethod || !confirmed || (phoneRequired&&!isVerified(phone,now)) || cart.some((line) => line.issue)))}>{busy ? paymentMethod==='PAYPAL'?'Continuing to PayPal…':'Placing your order…' : pending ? 'Continue saved order' : paymentMethod==='PAYPAL'?'Continue to PayPal':'Place pickup order'}</button>
       <p className="checkout-muted checkout-submit-note">{paymentMethod==='PAYPAL'?'You’ll return here after PayPal approval. Payment is confirmed securely before the restaurant can accept your order.':'Your order needs restaurant confirmation before preparation begins.'}</p>
       </div>

@@ -14,6 +14,7 @@ import ReservationPage from '../domains/reservation/pages/ReservationPage';
 import ReservationAdminPage from '../domains/reservation/pages/ReservationAdminPage';
 import ProtectedRoute from '../domains/identity/components/ProtectedRoute';
 import UsersPage from '../domains/identity/pages/UsersPage';
+import CartPage from '../domains/ordering/pages/CartPage';
 import CheckoutPage from '../domains/ordering/pages/CheckoutPage';
 import OrderConfirmationPage from '../domains/ordering/pages/OrderConfirmationPage';
 import { normalizePayPalReturnHash } from '../domains/payment/model/paymentModel';
@@ -106,6 +107,7 @@ export default function AppRouter() {
   if (hash === '#/staff/reservations') return staffPage(<ReservationAdminPage />, ['ADMIN','FOH']);
   if (hash === '#/menu') return <MenuPage />;
   if (hash === '#/track-order') return <ReadOnlyOrderTrackingPage key={location} token={trackingToken(location)} />;
+  if (hash === '#/cart') return <CartPage />;
   if (hash === '#/checkout') return <CheckoutPage />;
   if (hash === '#/order-confirmation') return <OrderConfirmationPage />;
   if (hash === '#/staff/homepage') return staffPage(<HomepageSettingsPage />, ['ADMIN']);

@@ -72,3 +72,23 @@ test('a multi-dish add preserves the configuration and rejects quantities beyond
   assert.equal(add(cart, 1.5), cart);
   assert.equal(add(cart, 0), cart);
 });
+
+test('combo cart identity, persistence and explicit review preserve mixed ordinary lines', async () => {
+  const { changedCombos, acceptComboChanges, configurationKey, orderLines, restoreCart, serializeCart } = await import('./cartModel.js');
+  const { cartReducer } = await import('./cartReducer.js');
+  const component = { componentId: 'component', itemName: 'Rice', quantityPerCombo: 2, options: [] };
+  const combo = { comboId: 'family', name: 'Family Dinner Combo', dishName: 'Family Dinner Combo',
+    quantity: 1, unitPriceMinor: 6990, standardUnitPriceMinor: 8160, overridePriceMinor: 6990, components: [component] };
+  const ordinary = { collectionId: 'main', collectionName: 'Main', collectionSlug: 'main', variationId: 'rice',
+    dishName: 'Rice', variationName: 'Standard', quantity: 1, unitPriceMinor: 1590, basePriceMinor: 1590, selectedOptions: [] };
+  const initial = [ordinary, combo].map(line => ({ ...line, key: configurationKey(line) }));
+  const updated = { ...combo, quantity: 2, components: [{ ...component, quantityPerCombo: 3 }] };
+  const cart = cartReducer(initial, { type: 'add', line: updated });
+  const restored = restoreCart(serializeCart(cart)).lines;
+  const changes = changedCombos(restored, [updated]);
+  assert.equal(changes.length, 1);
+  assert.equal(restored[1].components[0].quantityPerCombo, 2);
+  assert.deepEqual(orderLines(restored)[1], { comboId: 'family', quantity: 2 });
+  assert.equal(acceptComboChanges(restored, changes)[1].components[0].quantityPerCombo, 3);
+  assert.equal(acceptComboChanges(restored, changes)[0], restored[0]);
+});

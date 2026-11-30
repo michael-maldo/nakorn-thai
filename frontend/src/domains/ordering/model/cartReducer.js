@@ -8,7 +8,7 @@ export function cartReducer(cart, action) {
       const requested = action.quantity ?? 1;
       if (!Number.isInteger(requested) || requested < 1 || requested > remainingCartQuantity(cart, key)) return cart;
       const quantity = (existing?.quantity ?? 0) + requested;
-      return existing ? cart.map((line) => line === existing ? { ...action.line, key, quantity } : line)
+      return existing ? cart.map((line) => line === existing ? { ...(existing.comboId ? existing : action.line), key, quantity } : line)
         : [...cart, { ...action.line, key, quantity }];
     }
     case 'quantity': return cart.map((line) => line.key === action.id ? { ...line, quantity: Math.max(1, Math.min(20, Math.trunc(Number(action.quantity)) || 1)) } : line);

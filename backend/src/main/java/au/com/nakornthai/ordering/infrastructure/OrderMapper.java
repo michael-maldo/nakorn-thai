@@ -15,7 +15,7 @@ public class OrderMapper {
                             i.getId(), i.getSnapshotVersion(), i.getCollectionId(), i.getCollectionName(), i.getCollectionSlug(),
                             i.getVariationBasePriceMinor(), i.getCollectionPriceOverrideMinor(),
                             i.getSelectedOptions().stream().map(o -> new CreateOrderResponse.SelectedOption(o.getOptionId(),
-                                    o.getOptionGroupName(), o.getOptionName(), o.getPriceDeltaMinor(), o.getQuantity())).toList())).toList(), order.getPaymentMethod(), order.getRefundStatus(), order.isPaymentReviewRequired(), OrderFinancialSnapshot.from(order));
+                                    o.getOptionGroupName(), o.getOptionName(), o.getPriceDeltaMinor(), o.getQuantity())).toList())).toList(), order.getPaymentMethod(), order.getRefundStatus(), order.isPaymentReviewRequired(), OrderFinancialSnapshot.from(order), order.getComboLines());
     }
 
     public StaffOrderResponse mapStaff(OrderJpaEntity order, boolean privateContact) {
@@ -34,6 +34,7 @@ public class OrderMapper {
                         o.optionName(), o.priceDeltaMinor(), o.quantity())).toList())).toList();
         long subtotal = lines.stream().mapToLong(StaffOrderResponse.Line::lineTotalMinor)
                 .reduce(0L, Math::addExact);
+        for (var combo : order.getComboLines()) subtotal = Math.addExact(subtotal, combo.lineTotalMinor());
         return new StaffOrderResponse(publicView.id(), publicView.reference(), publicView.status(),
                 publicView.totalMinor(), publicView.currency(), publicView.createdAt(),
                 publicView.estimatedReadyAt(), publicView.paidAt(), publicView.cancellationReason(),
@@ -43,7 +44,7 @@ public class OrderMapper {
                 order.getFulfilment(), publicView.notes(), publicView.version(), lines,
                 publicView.paymentMethod(), paymentStatus(order),
                 safePaidReference(order, privateContact, payment), publicView.refundStatus(),
-                publicView.paymentReviewRequired(), subtotal, publicView.financialSnapshot());
+                publicView.paymentReviewRequired(), subtotal, publicView.financialSnapshot(), publicView.comboLines());
     }
 
     private String safePaidReference(OrderJpaEntity order, boolean privateContact,

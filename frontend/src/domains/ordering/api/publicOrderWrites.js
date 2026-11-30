@@ -33,6 +33,13 @@ export async function quoteOrder(items, signal) {
   const result = await write('/quote', { items }, signal);
   const snapshot = result.financialSnapshot;
   const signed = typeof result.quotationToken === 'string' && result.quotationToken.length > 0;
+  const requestedCombos = items.filter(line => line.comboId);
+  if (requestedCombos.length && (!signed || !Array.isArray(result.comboLines)
+    || result.comboLines.length !== requestedCombos.length
+    || requestedCombos.some(line => !result.comboLines.some(quoted => quoted.comboId === line.comboId
+      && quoted.quantity === line.quantity && Array.isArray(quoted.components) && quoted.components.length)))) {
+    throw new Error('The ordering service returned an invalid Combo Meals quotation.');
+  }
   if (result.currency !== 'AUD' || !Number.isFinite(Date.parse(result.expiresAt))
     || ![result.totalMinor, snapshot?.baseTotalMinor, snapshot?.holidaySurchargeMinor]
       .every(amount => Number.isSafeInteger(amount) && amount >= 0)

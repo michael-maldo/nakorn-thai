@@ -1,3 +1,6 @@
+import useComboOffers from '../../domains/menu/hooks/useComboOffers.js';
+import ComboMealCard from '../../domains/menu/components/ComboMealCard.jsx';
+import { useCart } from '../../domains/ordering/model/CartContext.jsx';
 import { useRef, useState } from 'react';
 import useHomepageMenu from '../../domains/menu/hooks/useHomepageMenu';
 import { presentDish } from '../../domains/menu/model/menuModel';
@@ -11,8 +14,10 @@ export default function SignatureDishes() {
   const [added, setAdded] = useState(null);
   const trigger = useRef(null);
   const { collections, loading, error, retry } = useHomepageMenu();
+  const offers = useComboOffers();
+  const { cart, dispatch } = useCart();
   const sections = collections.filter((collection) => collection.items.length);
-  if (!loading && !error && !sections.length) return null;
+  if (!loading && !error && !sections.length && !offers.length) return null;
 
   return (
     <section className="signature section" id="menu">
@@ -36,6 +41,11 @@ export default function SignatureDishes() {
             ))}
           </div>
         </div>)}
+        {offers.length > 0 && <div className="homepage-menu-collection">
+          <h3 className="homepage-menu-collection-title">Combo Meals</h3>
+          <div className="restaurant-menu-grid">{offers.slice(0, 4).map(offer => <ComboMealCard key={offer.line.comboId}
+            {...{ offer, cart, dispatch }} onAdded={message => setAdded({ message })} />)}</div>
+        </div>}
         <a className="button button-outline centered-button" href="#/menu">View full menu</a>
       </div>
       {featured && <QuickOrderDialog featured={featured}

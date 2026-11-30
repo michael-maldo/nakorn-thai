@@ -41,6 +41,17 @@ public final class OrderEmailDetails {
    }
    body.append("  Line total: ").append(money(Math.multiplyExact(item.getUnitPriceMinor(),item.getQuantity()),order.getCurrency())).append('\n');
   }
+  for (var combo : order.getComboLines()) {
+   body.append('\n').append(combo.quantity()).append(" x ").append(combo.name()).append(" — ")
+       .append(money(combo.lineTotalMinor(), combo.currency())).append('\n');
+   for (var component : combo.components()) {
+    body.append("  ").append(component.quantity()).append(" x ").append(component.itemName()).append('\n');
+    append(body, "    Variation", component.variationName());
+    for (var option : component.options())
+     body.append("    ").append(option.quantity()).append(" x ").append(option.name()).append('\n');
+   }
+   if (combo.savingsMinor() > 0) append(body, "  Combo savings", money(combo.savingsMinor(), combo.currency()));
+  }
   if (!staff) {
    var financial = OrderFinancialSnapshot.from(order);
    body.append("\nSubtotal: ").append(money(financial.baseTotalMinor(), order.getCurrency())).append('\n');

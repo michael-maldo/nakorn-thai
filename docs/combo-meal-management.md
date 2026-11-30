@@ -1,5 +1,6 @@
 # Fixed combo meal management
 
+For public ordering and rollout, see [Combo Meals ordering integration](menu/combo-meal-ordering.md).
 Stage 1 adds ADMIN management of fixed combos in the native StaffPlatform app.
 A combo contains ordered references to exact menu variations, collection
 memberships and fixed item-specific choices. A component has a quantity from
