@@ -1,6 +1,7 @@
 # Combo Meals ordering integration
 
 The public website sells fixed Combo Meals through the existing pickup order pipeline. StaffPlatform manages the catalogue under Restaurant Menu → Combinations. See [Stage 1 management](../combo-meal-management.md).
+See [StaffPlatform order presentation and printing](combo-meal-staff-ordering.md) for Stage 4 and the deferred Epson procedure.
 
 ## Rollout
 
@@ -76,7 +77,7 @@ A combo line carries its ID and purchased quantity. Component replacements, opti
 
 The canonical digest incorporates combo identity, name, purchased quantity, component identities and quantities, selected fixed options, standard values, override, effective price, savings and holiday parameters. Any incompatible change requires a fresh quote. Stage 1 saves create new component row IDs, so a save that replaces those identities can require review even if the visible terms match. Existing HMAC, expiry and constant-time validation remain in use. The idempotency fingerprint keeps the original ordinary encoding and uses the combo configuration key and quantity for combo lines.
 
-Order creation, receipt lookup, private tracking and staff reads return a separate `comboLines` array. Staff totals include the selling subtotals. StaffPlatform Stage 4 needs to deserialize these lines, show named combo products and expand component and option quantities for kitchen output. The existing docket formatters read `items` and cannot produce a complete combo docket. Keep the public flag false until those changes pass release acceptance.
+Order creation, receipt lookup, private tracking and staff reads return a separate `comboLines` array. Staff totals include the selling subtotals. StaffPlatform uses these lines for grouped order details and both docket layouts. The backend supplies the expanded component and option quantities. Physical Epson acceptance remains the final printer release prerequisite. See the [Stage 4 acceptance guide](combo-meal-staff-ordering.md).
 
 ## Customer journey
 

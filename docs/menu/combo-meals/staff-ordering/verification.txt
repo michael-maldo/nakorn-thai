@@ -1,0 +1,46 @@
+Stage 4 verification — 1 December 2026 (Australia/Melbourne)
+
+Baseline 511fdc6ad6c74b69668832ef40aee936d81e3264
+
+Recovered backend Surefire reports: 581 tests, 0 failures, 0 errors, 0 skipped
+New isolated Spring Boot run: Flyway applied V1–V45. Four synthetic checkout orders created.
+React: 247 passed, zero failed. Vite production build succeeded.
+StaffPlatform JVM: 503 tests, 0 failures, 0 errors, 0 skipped
+StaffPlatform debug APK and instrumentation APK assembled.
+Android lint: 0 errors, 181 warnings.
+
+Samsung SM-X210 — AndroidJUnitRunner: OK (8 tests)
+mixedOrderDetailsRotationAndManualReprintWithNoPrinter — PASS
+acceptanceAndExplicitReprintEachSendOneHistoricalDocket — PASS
+rejectedAcceptanceDoesNotPrintAndConfirmedAcceptanceSurvivesMissingPrinter — PASS
+recreationAndLogoutKeepTheCorrectPolicy — PASS
+ordinaryScreensAllowCaptureAndCredentialScreensRemainProtected — PASS
+childDialogWindowsFollowTheDisplayedScreen — PASS
+loginAndUnknownScreensDefaultToProtected — PASS
+readsQueueAndHistoricalDetailFromIsolatedBackend — PASS
+
+Synthetic live HTTPS requests observed by the loopback TLS listener:
+GET /api/identity/csrf — 200
+POST /api/identity/login — 200
+GET /api/identity/me — 200
+GET /api/staff/foh/orders?history=false — 200
+GET /api/staff/orders/00000001-0000-4000-8000-000000000001 — 200
+GET /api/staff/orders/00000002-0000-4000-8000-000000000001 — 200
+GET /api/staff/orders/00000003-0000-4000-8000-000000000001 — 200
+GET /api/staff/orders/00000004-0000-4000-8000-000000000001 — 200
+
+Selected fixture queue diagnostics from the Samsung run:
+fixture="ACCEPTED", decoded=ACCEPTED/1, error=null, observed=1, tab=0, listShown=true, card=2 × Family Dinner Combo
+1 × Pad Thai · Vegetable
+Notes: Pack the ordinary Pad Thai separately.
+fixture="NEW", decoded=NEW/1, error=null, observed=1, tab=0, listShown=true, card=2 × Family Dinner Combo
+1 × Pad Thai · Vegetable
+Notes: Pack the ordinary Pad Thai separately.
+
+Verified APKs: dev.techlabs.staffplatform.stage4acceptance and its .test package.
+Compiled base URL: https://127.0.0.1:18443/
+app-debug.apk  aa40fef494e770f01f4cab16b926663922c7c18f8fb8216e50376ba68710d064
+app-debug-androidTest.apk  2c0c451af8a1c47f1d40f5b7b38b44f9856e0def4e2c2e282ad79278d7d070ed
+
+Five exported captures hid the protected order surfaces. No viewable screenshots are staged.
+Printer dispatch was observed on loopback TCP only. Physical Epson acceptance is pending.

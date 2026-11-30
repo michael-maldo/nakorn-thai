@@ -26,6 +26,11 @@ public final class Order {
   public final Long subtotalMinor;
   public FinancialSnapshot financialSnapshot;
   public final List<Line> items;
+  private List<OrderCombo> comboLines;
+
+  public List<OrderCombo> comboLines() {
+    return comboLines == null ? Collections.emptyList() : Collections.unmodifiableList(comboLines);
+  }
 
   public Order(
       String id,
