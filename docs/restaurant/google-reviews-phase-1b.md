@@ -6,7 +6,40 @@ Phase 1A established Google Business Profile connectivity according to the suppl
 
 The accepted Phase 1B baseline at `82de57e` protected OAuth, corrected StaffPlatform rating presentation, limited backend retention, and closed public Google review publication. The backend still fetched every provider page at startup, hourly, after location selection and on manual sync. The final Phase 1B correction removes that corpus collection. An authorized staff member opens one page explicitly with **Load reviews** or **Next page**. Status polling, navigation and housekeeping are independent of Google review retrieval.
 
-The owner reported that callback logging protection, live V45 verification, legacy cleanup authorization, controlled backup and restoration, and encrypted off-server backup were complete before this correction. This assignment used mock Google responses, disposable PostgreSQL and isolated APKs. It neither repeated those operational activities nor used the live account.
+**Recommended closure status: Operationally accepted for the staff-only development release.** The deployment record identifies the activated backend revision. The owner completed live database and tablet acceptance. Direct observation of Google's response cache directives remains an open evidence item. Keep public publication disabled.
+
+## Final operational acceptance
+
+The development environment is `https://nakorn-thai.tech-labs.dev/`. The release contains the original Phase 1B commit `82de57e` and the final caching correction `48736de`, merged into main at `83cde07`. The local Git history confirms those relationships. The merge and the caching correction have identical backend, StaffPlatform and backend deployment source in the compared paths.
+
+### Deployed backend revision
+
+GitHub Actions deployment run **46559996244**, attempt **1**, records head SHA `83cde07c61753f654d86f588ec1e6fa9bf4daaa1`. The **Upload and activate backend** step succeeded on **1 December 2026 at 02:21:26 UTC**. Its log confirms backend release `83cde07c61753f654d86f588ec1e6fa9bf4daaa1-46559996244-1` was healthy. This was the latest main deployment run in the workflow history reviewed. The workflow builds the release name from the commit, run and attempt. The activation script switches `current`, restarts the service and emits the health confirmation after probing it. The systemd unit launches the JAR through that path. This establishes the exact activated revision for the accepted deployment. The closure review did not inspect the running VPS process or its symlink directly. [GitHub Actions backend deployment job](https://github.com/michael-maldo/nakorn-thai/actions/runs/46559996244/job/142344714342) · [Deployment workflow](../../.github/workflows/deploy.yml#L146) · [Activation script](../../infrastructure/scripts/activate-backend.sh#L4) · [Systemd unit](../../infrastructure/systemd/nakorn-thai-backend.service#L10)
+
+### Completed checks reported by the owner
+
+| Area | Accepted result |
+| --- | --- |
+| Local test executions | **1,372 successful executions** across the Phase 1B work. The focused results below are retained as historical evidence. |
+| Recovery preparation | PostgreSQL backup encrypted and successfully restored to an isolated database with **52 tables**. The encrypted off-server database backup and encrypted master key backup each passed checksum verification. |
+| Live PostgreSQL | **14/14 passed**. All six legacy metadata fields were cleared, namely `location_title`, `location_address`, `maps_url`, `metadata_loaded_at`, `total_reviews`, and `overall_rating`. The existing encrypted credential and selected location remained present. The OAuth attempt and review selection tables each held zero records. |
+| Service and device | Backend service active. Updated StaffPlatform APK installed on the Samsung SM-X210. **12/12 live functional checks passed**. |
+
+Manual acceptance covered the existing Google connection and selected location, no automatic review loading, explicit **Load reviews**, a maximum of 25 reviews per page, the provider aggregate rating and count, **Next page**, search and star filtering on the current page, page clearance on navigation, both orientations, and disabled public publication. The closure review used these completed results, Git history, and the existing CI deployment record. It made no VPS or database connection and issued no Google review request.
+
+### Review retention and scheduling evidence
+
+The activated revision has one Google Reviews scheduled method, `cleanup`. It clears expired authorization attempts and legacy metadata without calling the reviews API. The staff `POST /api/staff/restaurant/google-reviews/page` route performs one provider page operation per staff action, with bounded retries. The previous list and sync routes return HTTP 410. The service clears its shared in-flight reference before completing a page response. Completed review bodies have no reusable server cache or persistence path. The Android active view can hold a page briefly for presentation and clears it on expiry or navigation. [Scheduled cleanup and request lifecycle](../../backend/src/main/java/au/com/nakornthai/restaurant/googlereviews/GoogleReviewsService.java#L267) · [Staff review routes](../../backend/src/main/java/au/com/nakornthai/restaurant/googlereviews/GoogleReviewsController.java#L61)
+
+The live database checks confirm the legacy persisted fields and selections were cleared. The tablet checks corroborate explicit retrieval and active-view clearance. Together with the verified activated revision, this supports operational acceptance of on-demand retrieval and the absence of a completed-page cache. The available runtime evidence establishes neither direct observation of the JVM heap nor a continuous count of outbound requests over an idle interval. If independent runtime corroboration is needed, correlate already-recorded route-template events for the staff page endpoint with any existing review-request timestamp samples from an idle interval. Those records can corroborate observed behavior within that interval.
+
+### Provider cache directives and remaining policy uncertainty
+
+The deployed Google client reads upstream cache metadata and applies it to in-flight sharing and display timing. Existing request-completion diagnostics emit the route template, status, timing and correlation fields. They provide no upstream cache directives. The staff endpoint's own `Cache-Control: no-store`, successful page display and database cleanup cannot identify Google's response headers. The available records therefore leave the actual upstream directives unverified. [Google response processing](../../backend/src/main/java/au/com/nakornthai/restaurant/googlereviews/GoogleBusinessClient.java#L245) · [Sanitized completion logging](../../backend/src/main/java/au/com/nakornthai/shared/observability/LoggingAspect.java#L28) · [Staff response cache control](../../backend/src/main/java/au/com/nakornthai/restaurant/googlereviews/GoogleReviewsController.java#L110)
+
+If explicit verification is required, first use an existing sanitized upstream record if the operator has one. Otherwise, with separate authorization, enable temporary one-shot observation at the Google review response handler during the next ordinary staff **Load reviews** action. Record only normalized `no-store` and `no-cache` flags, the parsed freshness or expiry interval, and whether the headers were absent or invalid. Disable the observation after that response. Exclude raw headers, URLs and query strings, cursors, identifiers, credentials, tokens, authorization codes and review bodies. This procedure needs no extra Google request and records one observation for that response.
+
+Google's published policy limits temporary retention to limited amounts for performance, requires secure storage and content integrity, and carries a 30-calendar-day ceiling. Its API terms also restrict caching beyond the upstream cache header. These sources do not set a permitted review count or establish that this integration's brief active-view presentation or durable selected-location pointer is approved in every circumstance. Actual headers would clarify the observed response behavior. They would leave questions about approved use, staff audience and public republication separate. **Close Phase 1B operationally for staff use, retain these policy limitations in the acceptance record, and keep `GOOGLE_REVIEWS_PUBLIC_USE_APPROVED=false`.** [Business Profile API policies](https://developers.google.com/my-business/content/policies#content-storage) · [Google APIs Terms, §5(e)](https://developers.google.com/terms#section_5_content)
 
 ## Request and storage trace
 
@@ -156,7 +189,7 @@ The Business Profile Additional Terms, Business Profile API policies and general
 | Own-project automation and quota. [Business Profile API policies, Automated use](https://developers.google.com/my-business/content/policies#automated-use-of-your-business-profile-project) [Business Profile API quota limits](https://developers.google.com/my-business/content/limits) | Boot, hourly and explicit full-corpus retrieval. | Google distinguishes own-project automation from providing third parties programmatic access. The correction removes the schedule based on storage and request minimization considerations. Matching in-flight requests and bounded throttle reduce quota use. Keep verifying project-specific quota and approved use independently. |
 | Public republication and curated testimonials. [Business Profile API policies](https://developers.google.com/my-business/content/policies) [Google APIs Terms, §5(e)](https://developers.google.com/terms#section_5_content) | Publication depended on environment and homepage settings. Prepared curation and preview were possible without public approval. | Closed for all flag combinations, stale states and credentials. Content reuse outside staff management remains unestablished. |
 
-## Testing
+## Local test evidence from the caching correction
 
 | Area | Command and result |
 | --- | --- |
@@ -169,9 +202,7 @@ The Business Profile Additional Terms, Business Profile API policies and general
 
 Baseline `82de57e` is the comparison point for this correction. The cleanup and backup preparations reported by the owner carry forward. This correction introduces no new data cleanup, database migration, secret, Nginx change, website publication setting or Google project configuration. `GOOGLE_REVIEWS_SYNC_DELAY_MS` has no effect in the revised backend. Preserve the existing encrypted credentials, signing requirements, callback protection, and `GOOGLE_REVIEWS_PUBLIC_USE_APPROVED=false`.
 
-Deploy the revised backend and authoritative StaffPlatform APK in the same rollout window. Deploy the backend first. Older APKs receive HTTP 410 from the retired staff list and sync routes to prevent client polling from triggering provider retrieval. The new APK uses `POST /api/staff/restaurant/google-reviews/page` with ADMIN bearer authentication and existing CSRF. Build a release artifact with the established application ID and signing process. The isolated acceptance APK uses a separate test identifier and fixture backend.
-
-Use the owner-approved staging or release verification procedure. Check that status and reopening the screen generate no Google review calls. Confirm that **Load reviews** and **Next page** each request one page, that expiry clears the active view, and that the public feed still returns disabled and empty. Avoid recording real review bodies, authorization codes, or cursors during verification.
+For future releases that change this API contract, deploy the backend and authoritative StaffPlatform APK in the same rollout window. Older APKs receive HTTP 410 from the retired review list and sync routes. The updated APK uses `POST /api/staff/restaurant/google-reviews/page` with ADMIN bearer authentication and existing CSRF. Use the established application ID and signing process for release builds.
 
 For rollback, prefer a forward correction that retains the bounded route. Rolling back to `82de57e` restores the hourly crawler and the old API contract. If that backend must be restored, disable Google Reviews during rollback to keep corpus retrieval off. Roll back its APK as a matching pair if returning to the earlier contract. The public-use flag stays false, and the existing database schema and credential key require no rollback.
 
@@ -179,12 +210,10 @@ For rollback, prefer a forward correction that retains the bounded route. Rollin
 
 - Backend provider and staff API changes are in `GoogleBusinessClient.java`, `GoogleReviewsController.java`, and `GoogleReviewsService.java`. Synthetic tests are in `GoogleBusinessClientTest.java` and `GoogleReviewsIntegrationTest.java`.
 - Android presentation and request changes are in `GoogleReviewsFragment.java`, `GoogleReviewsViewModel.java`, `GoogleReviewsRepository.java`, and `values/google_reviews.xml`. Test changes are in `GoogleReviewsRepositoryTest.java`, `GoogleReviewsUiTest.java`, `FakeGoogleReviewsApi.java`, `FakeAuthBackend.java`, and the instrumentation-only `StaffPlatformTestRunner.java`.
-- The operational guide is `backend/GOOGLE_REVIEWS.md`. This report records the final Phase 1B correction. The working tree was clean at baseline and contains 16 unstaged modified files. `git diff --check` passed.
+- The operational guide is `backend/GOOGLE_REVIEWS.md`. This report records the final Phase 1B correction. The caching correction is merged into main. This closure review updates this report only.
 
 ## Phase 2 readiness
 
 A curated public feed using Business Profile API content has no established permission. Keep it closed while the owner confirms permitted scope, amount and purpose of internal caching, cache headers, allowable display and attribution, and any separate rights or written Google approval required. Eligibility for the Business Profile API and the restaurant's permission to manage its listing are separate from rights to republish reviews.
 
 A link to the public Google Maps listing avoids copying API review content. First-party testimonials collected under appropriate publication consent provide another route without recycling Google text. A future Places API integration would need a separate assessment under its own display, retrieval, attribution, storage and billing rules. The Places policy does not establish permission to prepare curated testimonials. [Business Profile API policies](https://developers.google.com/my-business/content/policies) [Places API policies and attributions](https://developers.google.com/maps/documentation/places/web-service/policies)
-
-Suggested commit message is `fix(google-reviews): load bounded staff review pages on demand`.
