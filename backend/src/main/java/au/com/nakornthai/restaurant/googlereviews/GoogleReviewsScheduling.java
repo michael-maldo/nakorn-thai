@@ -9,7 +9,7 @@ class GoogleReviewsScheduling {
     @Bean
     ThreadPoolTaskScheduler googleReviewsScheduler() {
         var scheduler = new ThreadPoolTaskScheduler();
-        scheduler.setPoolSize(1);
+        scheduler.setPoolSize(2);
         scheduler.setThreadNamePrefix("google-reviews-");
         scheduler.setRemoveOnCancelPolicy(true);
         return scheduler;

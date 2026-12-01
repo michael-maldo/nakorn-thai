@@ -4,11 +4,11 @@
 
 StaffPlatform uses the existing ADMIN session, bearer authentication, and restaurant CSRF endpoint. The Nakorn Thai backend models one restaurant through `restaurant_settings.id = 1`. Requests resolve that restaurant on the server. The integration accepts no client-supplied restaurant ID.
 
-The backend creates a short-lived OAuth attempt bound to the initiating staff session and connection generation. It stores a hash of the state and an encrypted PKCE verifier. The callback consumes the state once and stages an encrypted refresh credential. The initiating administrator returns to StaffPlatform, confirms the connection, and selects a location discovered through that credential. A verified location is required for review access. Reconnection requires selecting the location again. Existing selections are keyed by location and review ID hashes.
+The backend creates a short-lived OAuth attempt bound to the initiating staff session and connection generation. It stores a hash of the state and an encrypted PKCE verifier. The callback consumes the state once and stages an encrypted refresh credential. The initiating administrator returns to StaffPlatform, confirms the connection, and selects a location discovered through that credential. A verified location is required for review access. Reconnection requires selecting the location again. Staff review identifiers are derived from review ID hashes for the active snapshot.
 
-Flyway V40 creates the connection and display settings record, OAuth attempts, and publication selections. Review content and owner replies are held in memory for at most two hours, normally 65 minutes at the default interval. Location display metadata is cached internally for up to roughly one day and provider-supplied totals for up to roughly two hours. The periodic cleanup removes expired metadata. The durable publication selection records are keyed by hashes of stable identifiers and include the most recent change time and staff actor. Google access tokens are used in memory and refreshed when needed.
+Flyway V40 creates the connection, authorization attempts and legacy website selection tables. Review text, provider aggregates and location labels now live in bounded memory snapshots. Staff-visible metadata expires with the applicable cache header and local ceiling. The connection keeps the selected resource for routing, operational sync state, application settings and encrypted refresh credential. Periodic cleanup deletes expired attempts and legacy publication identifiers and clears previously persisted Google aggregate and display metadata. See the [Phase 1B report](../docs/restaurant/google-reviews-phase-1b.md) for the cleanup approval, backup handling and unresolved policy questions.
 
-The dedicated worker starts after boot and runs every 60 minutes by default. Set `GOOGLE_REVIEWS_SYNC_DELAY_MS` through Spring's environment binding or set `google.reviews.sync-delay-ms` directly. Requests paginate Google reviews in batches of 50 and replace the snapshot after all pages succeed. PostgreSQL advisory locking prevents overlap across application instances, and the connection generation prevents an old job from applying to a replaced connection. Deleted reviews disappear from staff lists and the feed after a successful refresh. Failed and expired grants are surfaced in Android. Public delivery uses the application instance's current snapshot. For this phase, serve the feature from a single application instance so Android and the public route see the same in-memory snapshot.
+The worker starts after boot and runs every 60 minutes by default. Review pages are fetched in batches of 50 and a successful database commit publishes a complete snapshot for the active connection generation. A PostgreSQL advisory lock coalesces cross-instance sync work. Run the feature from one serving instance so staff see the same JVM snapshot. Staff routes only read the snapshot. For a missing snapshot, the operator can use manual sync or wait for the worker.
 
 ## Google Cloud and owner setup
 
@@ -23,14 +23,14 @@ The dedicated worker starts after boot and runs every 60 minutes by default. Set
    | `GOOGLE_BUSINESS_CLIENT_SECRET` | OAuth web client secret |
    | `GOOGLE_BUSINESS_REDIRECT_URI` | Exact registered HTTPS callback |
    | `NAKORN_CREDENTIAL_MASTER_KEY` | Existing base64-encoded AES-256 credential key |
-   | `GOOGLE_REVIEWS_PUBLIC_USE_APPROVED` | Defaults to `false`. Set to `true` only after confirmation that this publication use and attribution are permitted |
+   | `GOOGLE_REVIEWS_PUBLIC_USE_APPROVED` | Keep `false`. Phase 1B closes publication regardless of this value. |
    | `GOOGLE_REVIEWS_ENABLED` | Defaults to `true`. Set to `false` to disable the admin integration and synchronization |
    | `GOOGLE_REVIEWS_SYNC_DELAY_MS` | Default `3600000` |
 
    Keep the key stable across restarts and use different keys in test and production. Configure any proxy or tracing infrastructure to omit callback query strings. Those query strings carry ephemeral credentials and state.
 5. In StaffPlatform, open **Settings → Google Reviews**. Start authorization, accept consent in the browser, return to StaffPlatform, confirm the connection, and choose the verified Nakorn Thai location. The app will show the sync result.
 
-Google restricts use of Business Profile API data to permitted Business Profile purposes and limits storage, reuse, and manipulation of that content. Obtain written confirmation for the proposed curated, unauthenticated website feed, including attribution and review display conditions. Ordinary API access approval enables staff management and is a separate prerequisite. The public feed defaults to disabled, while staff can prepare selections and previews. [Business Profile API policies](https://developers.google.com/my-business/content/policies)
+Google restricts use of Business Profile API data to permitted Business Profile purposes and limits storage, reuse, and manipulation of that content. Obtain written confirmation for the proposed curated, unauthenticated website feed, including attribution and review display conditions. Ordinary API access approval enables staff management and is a separate prerequisite. Featuring and preview content are unavailable in Phase 1B. [Business Profile API policies](https://developers.google.com/my-business/content/policies)
 
 ## Connection diagnostics
 
@@ -66,16 +66,14 @@ All staff writes use the existing CSRF token at `GET /api/staff/restaurant/csrf`
 | POST | `/api/staff/restaurant/google-reviews/sync` |
 | GET | `/api/public/google-reviews` |
 
-The staff list accepts `query`, `publication` (`all`, `featured`, `unfeatured`), `stars` (0–5), `sort` (`newest`, `oldest`, `highest`, `lowest`), and a zero-based `page`. It returns 25 reviews per page and includes `total`, `featuredCount`, and `hasMore`. Publication accepts `{"featured":true}`. Display settings accept `{"enabled":false,"maximum":6,"ordering":"NEWEST_SELECTED"}`. `maximum` must be 3, 6 or 9, and ordering is `NEWEST_SELECTED` or `ROTATE` (daily UTC rotation).
+The staff list accepts `query`, `publication` (`all`, `featured`, `unfeatured`), `stars` (0–5), `sort` (`newest`, `oldest`, `highest`, `lowest`), and a zero-based `page`. It returns 25 reviews per page and includes `total`, `featuredCount`, and `hasMore`. Publication mutations return HTTP 403, and preview returns an empty feed. Display settings accept `{"enabled":false,"maximum":6,"ordering":"NEWEST_SELECTED"}`. `maximum` must be 3, 6 or 9, and ordering is `NEWEST_SELECTED` or `ROTATE`. These values are inactive preferences, and requests to enable publication return HTTP 403.
 
-The public endpoint sends `Cache-Control: no-store` and returns an empty list when disabled, disconnected, expired, or awaiting a usable snapshot. Its normal disabled response is:
+The public endpoint sends `Cache-Control: no-store` and always returns the disabled response:
 
 ```json
 {"enabled":false,"curated":true,"reviews":[]}
 ```
 
-When enabled, each element in `reviews` includes `reviewer`, `stars`, `comment`, `created` (ISO-8601), and `attribution` (Google). Display the returned attribution and identify the feed as curated. Use the restaurant site's existing same-origin API routing.
-
 ## Local verification
 
-Run `mvn verify` with the repository's disposable PostgreSQL test bindings to exercise Flyway, staff access, OAuth staging, selection persistence, and the public response. Google HTTP responses are controlled test doubles. Verify live consent and approved location access in staging with an authorized owner before any rollout.
+Run `mvn verify` with the repository's disposable PostgreSQL test bindings to exercise Flyway, staff access, OAuth staging, expiry, synchronization, and the closed public response. Google HTTP responses are controlled test doubles. Verify live consent and approved location access in staging with an authorized owner before any rollout.

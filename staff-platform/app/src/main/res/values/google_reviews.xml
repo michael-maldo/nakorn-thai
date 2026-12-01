@@ -30,7 +30,7 @@
     <string name="gr_feature">Feature on website</string>
     <string name="gr_visibility_help">Selected reviews may appear in Nakorn Thai’s curated homepage testimonial section.</string>
     <string name="gr_curated">This is a curated selection of Google reviews. The complete review feed is available on Google.</string>
-    <string name="gr_public_pending">Public display requires approval for this use of Google Business Profile content. You can prepare your selections here.</string>
+    <string name="gr_public_pending">Public display and featured selections are unavailable for Google Business Profile reviews.</string>
     <string name="gr_attribution">Review source: Google</string>
     <string name="gr_rating_description">%1$d out of 5 stars</string>
     <string name="gr_selected_count">%1$d reviews selected</string>
@@ -41,4 +41,6 @@
     <dimen name="gr_pane_gap">16dp</dimen>
     <dimen name="gr_touch_target">48dp</dimen>
     <color name="gr_stars">#A65E0D</color>
+    <string name="gr_rating_unavailable">—</string>
+    <string name="gr_snapshot_unavailable">Reviews are unavailable. Sync reviews to refresh the list.</string>
 </resources>

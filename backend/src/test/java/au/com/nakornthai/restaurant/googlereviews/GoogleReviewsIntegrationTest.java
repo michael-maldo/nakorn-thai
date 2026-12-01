@@ -1,7 +1,11 @@
 package au.com.nakornthai.restaurant.googlereviews;
 
 import java.net.URI;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
@@ -10,12 +14,17 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.scheduling.TaskScheduler;
+import org.springframework.transaction.support.TransactionTemplate;
+import au.com.nakornthai.restaurant.configuration.CredentialCipher;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -46,9 +55,13 @@ class GoogleReviewsIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired JdbcTemplate jdbc;
     @Autowired GoogleReviewsService service;
+    @Autowired CredentialCipher cipher;
+    @Autowired TransactionTemplate transactions;
+    @Autowired @Qualifier("googleReviewsScheduler") TaskScheduler scheduler;
     @Autowired au.com.nakornthai.shared.security.JwtService jwt;
     @Autowired au.com.nakornthai.identity.infrastructure.SpringDataStaffSessionRepository sessions;
     @MockitoBean GoogleBusinessClient google;
+    @MockitoSpyBean Clock clock;
     UUID owner, other;
 
     @BeforeEach void fixtures() {
@@ -67,7 +80,8 @@ class GoogleReviewsIntegrationTest {
         when(google.exchange(eq("test-code"), matches("[A-Za-z0-9_-]{43}")))
                 .thenReturn(new GoogleBusinessClient.Token("access", "private-refresh"));
         when(google.refresh("private-refresh")).thenReturn(new GoogleBusinessClient.Token("access", null));
-        when(google.locations("access")).thenReturn(List.of(new GoogleBusinessClient.Location(LOCATION, "Test restaurant", "Melbourne", null)));
+        when(google.locations("access")).thenReturn(new GoogleBusinessClient.LocationListing(
+                List.of(new GoogleBusinessClient.Location(LOCATION, "Test restaurant", "Melbourne", null)), Instant.MAX));
         when(google.reviews("access", LOCATION)).thenReturn(new GoogleBusinessClient.Snapshot(List.of(
                 new GoogleBusinessClient.Review("one", "Anna", 5, "Original review", JAN, JAN, "Private reply"),
                 new GoogleBusinessClient.Review("two", "Bill", 2, "Second review", FEB, FEB, "")), 2, 3.5));
@@ -133,7 +147,7 @@ class GoogleReviewsIntegrationTest {
                 .andExpect(status().isBadRequest()).andExpect(header().string("Referrer-Policy", "no-referrer"));
     }
 
-    @Test void persistsSelectionsAndReflectsEditsDeletesFailuresAndRevocation() throws Exception {
+    @Test void rejectsPublicationEvenWithApprovalFlagAndPreservesStaffReviewLifecycle() throws Exception {
         assertTrue(service.callback(start(owner), "test-code"));
         service.finish(owner);
         assertThrows(ResponseStatusException.class, () -> service.location("accounts/11/locations/99"));
@@ -141,68 +155,221 @@ class GoogleReviewsIntegrationTest {
         awaitSync();
         assertEquals(2, service.status(owner).totalReviews());
         assertEquals(3.5, service.status(owner).rating());
-        var newest = service.reviews("", "all", 0, "newest", 0);
-        assertEquals("Bill", newest.reviews().getFirst().reviewer());
+        assertEquals("Bill", service.reviews("", "all", 0, "newest", 0).reviews().getFirst().reviewer());
         assertEquals("Anna", service.reviews("", "all", 0, "highest", 0).reviews().getFirst().reviewer());
-        assertEquals(0, newest.featuredCount());
         var anna = service.reviews("original", "unfeatured", 5, "oldest", 0).reviews().getFirst();
-        service.publication(anna.id(), true, "owner");
-        assertEquals(1, service.reviews("", "featured", 0, "newest", 0).featuredCount());
-        assertTrue(service.feed(false).reviews().isEmpty());
-        assertThrows(ResponseStatusException.class, () -> service.save(new GoogleReviewsService.Settings(true, 4, "ROTATE")));
-        service.save(new GoogleReviewsService.Settings(true, 3, "NEWEST_SELECTED"));
-        mvc.perform(get(PUBLIC)).andExpect(status().isOk()).andExpect(jsonPath("$.enabled").value(true))
-                .andExpect(jsonPath("$.reviews.length()").value(1)).andExpect(jsonPath("$.reviews[0].reviewer").value("Anna"))
-                .andExpect(jsonPath("$.reviews[0].attribution").value("Google"))
-                .andExpect(jsonPath("$.reviews[0].id").doesNotExist()).andExpect(jsonPath("$.reviews[0].reply").doesNotExist())
-                .andExpect(jsonPath("$.refreshCredential").doesNotExist());
+        mvc.perform(patch(ADMIN_ROOT + "/" + anna.id() + "/publication").with(user("admin").roles("ADMIN"))
+                        .with(csrf()).contentType("application/json").content("{\"featured\":true}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(put(ADMIN_ROOT + "/display-settings").with(user("admin").roles("ADMIN"))
+                        .with(csrf()).contentType("application/json")
+                        .content("{\"enabled\":true,\"maximum\":3,\"ordering\":\"ROTATE\"}"))
+                .andExpect(status().isForbidden());
+        jdbc.update("update google_review_connection set homepage_enabled=true where restaurant_id=1");
+        assertFalse(service.settings().enabled());
+        mvc.perform(get(PUBLIC)).andExpect(status().isOk()).andExpect(jsonPath("$.enabled").value(false))
+                .andExpect(jsonPath("$.reviews").isEmpty());
+        mvc.perform(get(ADMIN_ROOT + "/preview").with(user("admin").roles("ADMIN")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.reviews").isEmpty());
 
         when(google.reviews("access", LOCATION)).thenReturn(new GoogleBusinessClient.Snapshot(List.of(
                 new GoogleBusinessClient.Review("one", "Anna", 4, "Edited review", JAN, FEB, "")), 1, 4.0));
         service.sync();
-        assertEquals("Edited review", service.feed(false).reviews().getFirst().comment());
-        assertEquals(1, service.reviews("", "all", 0, "newest", 0).total());
-        service.publication(anna.id(), false, "owner");
-        assertTrue(service.feed(false).reviews().isEmpty());
-        service.publication(anna.id(), true, "owner");
+        var edited = service.reviews("", "all", 0, "newest", 0);
+        assertEquals("Edited review", edited.reviews().getFirst().comment());
+        assertEquals(1, edited.total());
+        var lastSuccess = service.status(owner).lastSuccess();
 
         when(google.reviews("access", LOCATION)).thenThrow(new GoogleBusinessClient.Failure("Google unavailable", false));
         service.sync();
         assertEquals("ERROR", service.status(owner).state());
-        assertTrue(service.feed(false).reviews().isEmpty());
+        assertEquals(lastSuccess, service.status(owner).lastSuccess());
+        assertEquals(1, service.reviews("", "all", 0, "newest", 0).total());
         when(google.refresh("private-refresh")).thenThrow(new GoogleBusinessClient.Failure("Expired", true));
         service.sync();
         assertEquals("EXPIRED", service.status(owner).state());
+        assertNull(service.status(owner).rating());
+        assertEquals(0, service.reviews("", "all", 0, "newest", 0).total());
         assertTrue(service.disconnect());
         verify(google).revoke("private-refresh");
     }
 
-    @Test void pagesResultsLimitsPublicFeedAndExpiresCachedMetadata() throws Exception {
+    @Test void pagesResultsAndPurgesLegacyContentIndependentlyOfGoogle() throws Exception {
         assertTrue(service.callback(start(owner), "test-code"));
         service.finish(owner);
         var reviews = java.util.stream.IntStream.range(0, 26).mapToObj(i ->
                 new GoogleBusinessClient.Review("id" + i, "Reviewer " + i, 5, "Comment " + i,
                         JAN.plusSeconds(i), JAN.plusSeconds(i), "")).toList();
-        when(google.reviews("access", LOCATION)).thenReturn(new GoogleBusinessClient.Snapshot(reviews, 26, 5.0));
+        when(google.reviews("access", LOCATION)).thenReturn(new GoogleBusinessClient.Snapshot(reviews, 482, 4.599999904632568));
         service.location(LOCATION);
         awaitSync();
         var first = service.reviews("", "all", 0, "oldest", 0);
         var second = service.reviews("", "all", 0, "oldest", 1);
+        assertEquals(482, service.status(owner).totalReviews());
+        assertEquals(4.599999904632568, service.status(owner).rating());
+        assertEquals(26, first.total());
         assertEquals(25, first.reviews().size());
         assertTrue(first.hasMore());
         assertEquals("Reviewer 25", second.reviews().getFirst().reviewer());
         assertFalse(second.hasMore());
-        first.reviews().stream().limit(6).forEach(item -> service.publication(item.id(), true, "owner"));
-        service.save(new GoogleReviewsService.Settings(true, 3, "ROTATE"));
-        assertEquals(3, service.feed(false).reviews().size());
-        assertEquals(service.feed(false), service.feed(false));
+        assertNull(jdbc.queryForObject("select overall_rating from google_review_connection where restaurant_id=1", Double.class));
         jdbc.update("""
-                update google_review_connection set metadata_loaded_at=now()-interval '2 days',
-                    last_success=now()-interval '3 hours' where restaurant_id=1
+                update google_review_connection set location_title='Legacy test label',metadata_loaded_at=now()-interval '2 days',
+                    total_reviews=482,overall_rating=4.6,last_success=now()-interval '3 hours' where restaurant_id=1
                 """);
+        jdbc.update("""
+                insert into google_review_selection(restaurant_id,location_id,review_key,featured,updated_by)
+                values (1,'legacy-location','legacy-review',true,'synthetic-admin')
+                """);
+        assertEquals("Test restaurant", service.status(owner).businessName());
+        assertEquals(0, service.status(owner).featuredCount());
         service.cleanup();
-        assertNull(service.status(owner).businessName());
-        assertNull(service.status(owner).totalReviews());
+        assertNull(jdbc.queryForObject("select location_title from google_review_connection where restaurant_id=1", String.class));
+        assertNull(jdbc.queryForObject("select total_reviews from google_review_connection where restaurant_id=1", Integer.class));
+        assertEquals(0, jdbc.queryForObject("select count(*) from google_review_selection", Integer.class));
+    }
+
+    @Test void expiryHidesCachedContentBeforeCleanupRuns() throws Exception {
+        assertTrue(service.callback(start(owner), "test-code"));
+        service.finish(owner);
+        service.location(LOCATION);
+        awaitSync();
+        assertEquals(2, service.reviews("", "all", 0, "newest", 0).total());
+        var lastSuccess = service.status(owner).lastSuccess();
+        doReturn(Instant.now().plus(Duration.ofHours(2))).when(clock).instant();
+        assertEquals(0, service.reviews("", "all", 0, "newest", 0).total());
+        assertNull(service.status(owner).rating());
+        assertEquals(lastSuccess, service.status(owner).lastSuccess());
+        service.cleanup();
+        assertEquals(0, service.reviews("", "all", 0, "newest", 0).total());
+        verify(google, times(1)).reviews("access", LOCATION);
+    }
+
+    @Test void manualAndScheduledSyncCoalesceAndTryOneFreshTokenAfterUnauthorized() throws Exception {
+        assertTrue(service.callback(start(owner), "test-code"));
+        service.finish(owner);
+        var entered = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        when(google.reviews("access", LOCATION)).thenAnswer(call -> {
+            entered.countDown();
+            assertTrue(release.await(5, TimeUnit.SECONDS));
+            throw new GoogleBusinessClient.Failure("Unauthorized", false, true);
+        }).thenReturn(new GoogleBusinessClient.Snapshot(List.of(), 0, null));
+        service.location(LOCATION);
+        try {
+            assertTrue(entered.await(5, TimeUnit.SECONDS));
+            service.requestSync();
+            service.scheduledSync();
+        } finally {
+            release.countDown();
+        }
+        awaitSync();
+        verify(google, times(2)).reviews("access", LOCATION);
+        assertNotNull(service.status(owner).lastSuccess());
+    }
+
+    @Test void providerCacheRestrictionWithdrawsSnapshotWithoutAdvancingSuccess() throws Exception {
+        assertTrue(service.callback(start(owner), "test-code"));
+        service.finish(owner);
+        service.location(LOCATION);
+        awaitSync();
+        var successful = service.status(owner).lastSuccess();
+        when(google.reviews("access", LOCATION))
+                .thenReturn(new GoogleBusinessClient.Snapshot(List.of(), 0, null, Instant.EPOCH));
+        service.sync();
+        assertEquals(successful, service.status(owner).lastSuccess());
+        assertFalse(service.status(owner).snapshotAvailable());
+        assertEquals(0, service.reviews("", "all", 0, "newest", 0).total());
+        assertEquals("ERROR", service.status(owner).state());
+    }
+
+    @Test void disabledIntegrationDoesNotExposeStoredConnectionOrCallGoogle() throws Exception {
+        assertTrue(service.callback(start(owner), "test-code"));
+        service.finish(owner);
+        service.location(LOCATION);
+        awaitSync();
+        clearInvocations(google);
+        var disabled = new GoogleReviewsService(jdbc, transactions, google, cipher, clock, false, 3_600_000, scheduler);
+        assertEquals("DISABLED", disabled.status(owner).configurationStatus());
+        assertNull(disabled.status(owner).location());
+        assertEquals(0, disabled.reviews("", "all", 0, "newest", 0).total());
+        assertFalse(disabled.feed().enabled());
+        assertThrows(ResponseStatusException.class, disabled::requestSync);
+        disabled.scheduledSync();
+        verifyNoInteractions(google);
+        assertNotNull(jdbc.queryForObject("select refresh_credential from google_review_connection where restaurant_id=1", String.class));
+    }
+
+    @Test void storesRotatedRefreshTokenEvenWhenReviewsFailAndUsesAccessUntilExpiry() throws Exception {
+        assertTrue(service.callback(start(owner), "test-code"));
+        service.finish(owner);
+        service.location(LOCATION);
+        awaitSync();
+        when(google.refresh("private-refresh")).thenReturn(new GoogleBusinessClient.Token("new-access", "rotated", 3600));
+        when(google.reviews("new-access", LOCATION)).thenThrow(new GoogleBusinessClient.Failure("Partial failure", false));
+        clearInvocations(google);
+        var success = service.status(owner).lastSuccess();
+        service.sync();
+        service.sync();
+        assertEquals(success, service.status(owner).lastSuccess());
+        verify(google, times(1)).refresh("private-refresh");
+        verify(google, times(2)).reviews("new-access", LOCATION);
+        String stored = jdbc.queryForObject("select refresh_credential from google_review_connection where restaurant_id=1", String.class);
+        assertEquals("rotated", cipher.decrypt("google-reviews:restaurant:1", stored));
+        doReturn(Instant.now().plus(Duration.ofHours(1))).when(clock).instant();
+        when(google.refresh("rotated")).thenReturn(new GoogleBusinessClient.Token("access", null));
+        service.sync();
+        verify(google).refresh("rotated");
+        assertEquals("CONNECTED", service.status(owner).state());
+    }
+
+    @Test void failedNewLocationNeverServesCachedReviewsFromPreviousLocation() throws Exception {
+        assertTrue(service.callback(start(owner), "test-code"));
+        service.finish(owner);
+        service.location(LOCATION);
+        awaitSync();
+        String second = "accounts/11/locations/33";
+        when(google.locations("access")).thenReturn(new GoogleBusinessClient.LocationListing(
+                List.of(new GoogleBusinessClient.Location(second, "Second test location", "", null)), Instant.MAX));
+        when(google.reviews("access", second)).thenThrow(new GoogleBusinessClient.Failure("Unavailable", false));
+        service.location(second);
+        for (int i = 0; i < 150 && "SYNCING".equals(service.status(owner).state()); i++) Thread.sleep(20);
+        assertEquals("ERROR", service.status(owner).state());
+        assertEquals(second, service.status(owner).location());
+        assertNull(service.status(owner).lastSuccess());
+        assertEquals(0, service.reviews("", "all", 0, "newest", 0).total());
+    }
+
+    @Test void databaseWriteFailurePreservesLastCommittedSnapshotAndRecordsFailure() throws Exception {
+        assertTrue(service.callback(start(owner), "test-code"));
+        service.finish(owner);
+        service.location(LOCATION);
+        awaitSync();
+        var successful = service.status(owner).lastSuccess();
+        when(google.reviews("access", LOCATION)).thenReturn(new GoogleBusinessClient.Snapshot(List.of(), 0, null));
+        jdbc.execute("""
+                create function reject_synthetic_review_snapshot() returns trigger language plpgsql as $$
+                begin
+                    if new.last_success is distinct from old.last_success then
+                        raise exception 'Synthetic snapshot write failure';
+                    end if;
+                    return new;
+                end
+                $$
+                """);
+        try {
+            jdbc.execute("""
+                    create trigger reject_synthetic_review_snapshot before update on google_review_connection
+                    for each row execute function reject_synthetic_review_snapshot()
+                    """);
+            service.sync();
+            assertEquals("ERROR", service.status(owner).state());
+            assertEquals(successful, service.status(owner).lastSuccess());
+            assertEquals(2, service.reviews("", "all", 0, "newest", 0).total());
+        } finally {
+            jdbc.execute("drop trigger if exists reject_synthetic_review_snapshot on google_review_connection");
+            jdbc.execute("drop function reject_synthetic_review_snapshot()");
+        }
     }
 
     private void awaitSync() throws Exception {

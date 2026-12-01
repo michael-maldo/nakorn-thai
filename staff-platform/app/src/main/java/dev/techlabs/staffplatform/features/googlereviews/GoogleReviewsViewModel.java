@@ -5,7 +5,6 @@ import android.os.Handler;
 import android.os.Looper;
 import androidx.lifecycle.AndroidViewModel;
 import androidx.lifecycle.MutableLiveData;
-import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import dev.techlabs.staffplatform.StaffPlatformApplication;
@@ -26,12 +25,11 @@ public final class GoogleReviewsViewModel extends AndroidViewModel {
     JsonObject status, settings, selected;
     GoogleReviewsDiagnostics diagnostics = GoogleReviewsDiagnostics.CHECKING;
     boolean checkingStatus;
-    JsonArray preview = new JsonArray();
     final List<JsonObject> reviews = new ArrayList<>();
     List<JsonObject> locations;
-    String query = "", error, notice, savingReview, failedReview, authorizationUrl;
-    int tab = -1, publication, stars, sort, page, featured;
-    boolean loadingReviews, hasMore, busy, active, desiredFeatured;
+    String query = "", error, notice, authorizationUrl;
+    int tab = -1, stars, sort, page;
+    boolean loadingReviews, hasMore, busy, active;
     private final Runnable search = () -> loadReviews(0);
     private final Runnable poll = this::reloadStatus;
 
@@ -50,12 +48,11 @@ public final class GoogleReviewsViewModel extends AndroidViewModel {
         status = settings = selected = null;
         diagnostics = GoogleReviewsDiagnostics.CHECKING;
         checkingStatus = false;
-        preview = new JsonArray();
         reviews.clear();
         locations = null;
-        error = notice = savingReview = failedReview = authorizationUrl = null;
+        error = notice = authorizationUrl = null;
         busy = loadingReviews = false;
-        featured = 0;
+        page = 0;
         tab = -1;
         changed();
         if (active && key != null) reloadStatus();
@@ -71,6 +68,9 @@ public final class GoogleReviewsViewModel extends AndroidViewModel {
     void pause() {
         active = false;
         main.removeCallbacks(poll);
+        main.removeCallbacks(search);
+        clearReviews();
+        locations = null;
     }
 
     private void reloadStatus() {
@@ -85,7 +85,10 @@ public final class GoogleReviewsViewModel extends AndroidViewModel {
             if (problem != null || result == null || result.status == null) {
                 diagnostics = result != null && result.diagnostic != null
                         ? result.diagnostic : GoogleReviewsDiagnostics.fromFailure(problem);
+                clearReviews();
+                status = null;
                 if (tab < 0) tab = 1;
+                if (active) main.postDelayed(poll, 60_000);
                 changed();
             } else {
                 acceptStatus(result.status);
@@ -96,42 +99,37 @@ public final class GoogleReviewsViewModel extends AndroidViewModel {
     private void acceptStatus(JsonObject result) {
         diagnostics = GoogleReviewsDiagnostics.fromStatus(result);
         if (diagnostics == GoogleReviewsDiagnostics.ENDPOINT_UNAVAILABLE) {
+            clearReviews();
+            status = null;
             if (tab < 0) tab = 1;
+            if (active) main.postDelayed(poll, 60_000);
             changed();
             return;
         }
         String oldState = connection();
         String previousLocation = text(status, "location");
         status = result;
-        featured = number(result, "featuredCount");
         String location = text(result, "location");
         if (tab < 0 || !previousLocation.isEmpty() && location.isEmpty()) tab = location.isEmpty() ? 1 : 0;
         else if (previousLocation.isEmpty() && !location.isEmpty() && tab == 1 && connectable()) tab = 0;
-        if (!previousLocation.equals(text(result, "location"))) {
-            queryGeneration++;
-            loadingReviews = false;
-            reviews.clear();
-            selected = null;
-            hasMore = false;
-        }
-        if (previousLocation.equals(text(result, "location")) && oldState.equals("EXPIRED") && !connection().equals("EXPIRED")) {
-            reviews.clear();
-            selected = null;
-        }
-        if (connection().equals("EXPIRED") || connection().equals("DISCONNECTED")) {
-            reviews.clear();
-            selected = null;
-            preview = new JsonArray();
-        }
+        if (!previousLocation.equals(location)) page = 0;
+        if (!previousLocation.equals(location) || !connectable() || !active
+                || connection().equals("EXPIRED") || connection().equals("DISCONNECTED")
+                || result.has("snapshotAvailable") && !flag(result, "snapshotAvailable")) clearReviews();
         if (oldState.equals("SYNCING") && !connection().equals("SYNCING")) selected = null;
-        if (tab == 0 && !loadingReviews && !connection().equals("SYNCING")) loadReviews(0);
-        if (tab == 2 && !busy) {
-            if (settings == null) loadWebsite(); else loadPreview();
-        }
-        if (tab == 1 && connection().equals("LOCATION_REQUIRED") && locations == null && !busy) loadLocations();
+        if (tab == 0 && !loadingReviews && !connection().equals("SYNCING")) loadReviews(page);
+        if (tab == 2 && !busy && settings == null) loadWebsite();
+        if (active && tab == 1 && connection().equals("LOCATION_REQUIRED") && locations == null && !busy) loadLocations();
         main.removeCallbacks(poll);
-        if (active && connection().equals("SYNCING")) main.postDelayed(poll, 1500);
+        if (active) main.postDelayed(poll, connection().equals("SYNCING") ? 1500 : 60_000);
         changed();
+    }
+
+    private void clearReviews() {
+        queryGeneration++;
+        loadingReviews = hasMore = false;
+        reviews.clear();
+        selected = null;
     }
 
     String connection() { return text(status, "state"); }
@@ -142,9 +140,7 @@ public final class GoogleReviewsViewModel extends AndroidViewModel {
         if (tab == index) return;
         tab = index;
         if (index == 0 && !loadingReviews) loadReviews(0);
-        if (index == 2) {
-            if (settings == null) loadWebsite(); else loadPreview();
-        }
+        if (index == 2 && settings == null) loadWebsite();
         changed();
     }
 
@@ -157,41 +153,39 @@ public final class GoogleReviewsViewModel extends AndroidViewModel {
         main.postDelayed(search, 300);
     }
 
-    void filters(int publication, int stars, int sort) {
-        this.publication = publication;
+    void filters(int stars, int sort) {
         this.stars = stars;
         this.sort = sort;
         main.removeCallbacks(search);
         loadReviews(0);
     }
 
-    void showFeatured() {
-        query = "";
-        tab = 0;
-        filters(1, 0, 0);
-    }
-
     void loadReviews(int requestedPage) {
-        if (!allowed() || tab != 0 || !connectable()) return;
+        if (!active || !allowed() || tab != 0 || !connectable()) return;
         int generation = ++queryGeneration;
         loadingReviews = true;
         changed();
-        call(GET, reviewPath(query, publication, stars, sort, requestedPage), null, result -> {
+        call(GET, reviewPath(query, 0, stars, sort, requestedPage), null, result -> {
             if (generation != queryGeneration) return;
             loadingReviews = false;
             reviews.clear();
+            JsonObject previousSelection = selected;
+            selected = null;
+            if (requestedPage > 0 && result.getAsJsonArray("reviews").isEmpty()) {
+                loadReviews(0);
+                return;
+            }
             for (JsonElement item : result.getAsJsonArray("reviews")) {
                 JsonObject review = item.getAsJsonObject();
                 reviews.add(review);
-                if (selected != null && text(selected, "id").equals(text(review, "id"))) selected = review;
+                if (previousSelection != null && text(previousSelection, "id").equals(text(review, "id"))) selected = review;
             }
             page = requestedPage;
-            featured = number(result, "featuredCount");
-            hasMore = flag(result, "hasMore");
+                hasMore = flag(result, "hasMore");
             changed();
         }, () -> {
             if (generation != queryGeneration) return;
-            loadingReviews = false;
+            clearReviews();
             error = "Could not load reviews. Try refreshing.";
             changed();
         });
@@ -200,34 +194,6 @@ public final class GoogleReviewsViewModel extends AndroidViewModel {
     void select(JsonObject review) {
         selected = review;
         changed();
-    }
-
-    void publication(JsonObject review, boolean enabled) {
-        if (savingReview != null || !allowed()) return;
-        String id = text(review, "id");
-        if (!id.matches("[A-Za-z0-9_-]{43}")) return;
-        error = null;
-        failedReview = null;
-        desiredFeatured = enabled;
-        savingReview = id;
-        changed();
-        JsonObject body = new JsonObject();
-        body.addProperty("featured", enabled);
-        call(PATCH, REVIEWS + "/" + id + "/publication", body, result -> {
-            boolean saved = flag(result, "featured");
-            if (flag(review, "featured") != saved) featured += saved ? 1 : -1;
-            review.addProperty("featured", saved);
-            for (JsonObject item : reviews) if (id.equals(text(item, "id"))) item.addProperty("featured", saved);
-            if (selected != null && id.equals(text(selected, "id"))) selected.addProperty("featured", saved);
-            savingReview = null;
-            loadReviews(0);
-            changed();
-        }, () -> {
-            savingReview = null;
-            failedReview = id;
-            error = "Could not save website visibility. Try the checkbox again.";
-            changed();
-        });
     }
 
     void connect() {
@@ -285,27 +251,15 @@ public final class GoogleReviewsViewModel extends AndroidViewModel {
             error = "Could not load website display settings.";
             changed();
         });
-        loadPreview();
     }
 
-    private void loadPreview() {
-        call(GET, REVIEWS + "/preview", null, result -> {
-            preview = result.getAsJsonArray("reviews");
-            changed();
-        }, () -> {
-            error = "Could not load the website preview.";
-            changed();
-        });
-    }
-
-    void saveSettings(boolean enabled, int maximum, boolean rotate) {
+    void saveSettings(int maximum, boolean rotate) {
         JsonObject body = new JsonObject();
-        body.addProperty("enabled", enabled);
+        body.addProperty("enabled", false);
         body.addProperty("maximum", maximum);
         body.addProperty("ordering", rotate ? "ROTATE" : "NEWEST_SELECTED");
         action(PUT, REVIEWS + "/display-settings", body, result -> {
             settings = result;
-            loadPreview();
             changed();
         }, "Could not save website display settings. Try again.");
     }

@@ -72,10 +72,10 @@ class GoogleReviewsController {
     record Selection(Boolean featured) {}
 
     @PatchMapping(REVIEWS + "/{id}/publication")
-    ResponseEntity<Map<String, Boolean>> publication(@PathVariable String id, @RequestBody Selection selection, Authentication staff) {
+    ResponseEntity<Map<String, Boolean>> publication(@PathVariable String id, @RequestBody Selection selection) {
         if (!id.matches("[A-Za-z0-9_-]{43}") || selection.featured() == null)
             throw GoogleReviewsService.error(HttpStatus.BAD_REQUEST, "Invalid publication selection.");
-        service.publication(id, selection.featured(), staff.getName());
+        service.publication();
         return response(Map.of("featured", selection.featured()));
     }
 
@@ -88,7 +88,7 @@ class GoogleReviewsController {
     }
 
     @GetMapping(REVIEWS + "/preview")
-    ResponseEntity<GoogleReviewsService.PublicFeed> preview() { return response(service.feed(true)); }
+    ResponseEntity<GoogleReviewsService.PublicFeed> preview() { return response(service.feed()); }
 
     @PostMapping(REVIEWS + "/sync")
     ResponseEntity<GoogleReviewsService.Status> sync(Authentication staff) {
@@ -97,7 +97,7 @@ class GoogleReviewsController {
     }
 
     @GetMapping("/api/public/google-reviews")
-    ResponseEntity<GoogleReviewsService.PublicFeed> publicFeed() { return response(service.feed(false)); }
+    ResponseEntity<GoogleReviewsService.PublicFeed> publicFeed() { return response(service.feed()); }
 
     private static UUID session(Authentication staff) {
         if (staff == null || !(staff.getDetails() instanceof UUID id))

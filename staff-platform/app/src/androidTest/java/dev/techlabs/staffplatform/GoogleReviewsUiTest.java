@@ -1,12 +1,12 @@
 package dev.techlabs.staffplatform;
 
+import android.content.res.Configuration;
 import android.os.SystemClock;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import dev.techlabs.staffplatform.auth.TestStaffApplication;
-import java.util.concurrent.CountDownLatch;
 import java.util.function.BooleanSupplier;
 import org.junit.After;
 import org.junit.Before;
@@ -14,10 +14,13 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.matcher.RootMatchers.isPlatformPopup;
+import static androidx.test.espresso.action.ViewActions.replaceText;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.assertion.ViewAssertions.*;
 import static androidx.test.espresso.matcher.ViewMatchers.*;
+import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.not;
 import static org.junit.Assert.*;
 
@@ -72,34 +75,80 @@ public class GoogleReviewsUiTest {
         }
     }
 
-    @Test public void publicationShowsSavingRollsBackOnFailureAndCanRetry() {
-        app.backend.google.failPublication = true;
-        app.backend.google.saving = new CountDownLatch(1);
-        app.backend.google.release = new CountDownLatch(1);
+    @Test public void displaysRoundedRatingInConfiguredOrientation() {
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
             open(scenario);
-            onView(withId(R.id.gr_feature)).perform(scrollTo(), click());
-            await(() -> app.backend.google.saving.getCount() == 0);
-            onView(withText("Saving…")).check(matches(isDisplayed()));
-            app.backend.google.release.countDown();
-            await(() -> instrumentationHasText("Save failed · Try again"));
-            onView(withId(R.id.gr_feature)).check(matches(not(isChecked())));
-            app.backend.google.failPublication = false;
-            onView(withId(R.id.gr_feature)).perform(scrollTo(), click());
-            await(() -> app.backend.google.featured && instrumentationHasText("Featured on website"));
-            onView(withId(R.id.gr_feature)).check(matches(isChecked()));
+            String orientation = InstrumentationRegistry.getArguments().getString("expectedOrientation");
+            if (orientation != null) scenario.onActivity(activity -> assertEquals(
+                    orientation.equals("portrait") ? Configuration.ORIENTATION_PORTRAIT : Configuration.ORIENTATION_LANDSCAPE,
+                    activity.getResources().getConfiguration().orientation));
+            onView(withText("4.6")).check(matches(isDisplayed()));
+            onView(withId(R.id.gr_feature)).check(matches(withEffectiveVisibility(Visibility.GONE)));
         }
     }
 
-    @Test public void websiteTabSurvivesRecreationAndOpensFeaturedFilter() {
+    @Test public void unavailableRatingShowsPlaceholder() {
+        app.backend.google.hasRating = false;
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            open(scenario);
+            onView(allOf(withText("—"), isDescendantOfA(withId(R.id.gr_statistics)))).check(matches(isDisplayed()));
+        }
+    }
+
+    @Test public void websiteTabSurvivesRecreationWithPublicationUnavailable() {
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
             open(scenario);
             onView(withText("Website Display")).perform(click());
-            await(() -> instrumentationHasText("No featured reviews selected"));
+            await(() -> instrumentationHasText(app.getString(R.string.gr_public_pending)));
             scenario.recreate();
-            onView(withText("Manage Featured Reviews")).perform(scrollTo(), click());
-            await(() -> app.backend.google.lastQuery.contains("publication=featured"));
-            onView(withText("No reviews match the current filters.")).perform(scrollTo()).check(matches(isDisplayed()));
+            onView(withText(R.string.gr_public_pending)).check(matches(withEffectiveVisibility(Visibility.VISIBLE)));
+            onView(withText("Enable featured Google reviews")).check(doesNotExist());
+        }
+    }
+
+    @Test public void searchAndRatingFilterUpdateTheReviewList() {
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            open(scenario);
+            onView(allOf(isAssignableFrom(com.google.android.material.textfield.TextInputEditText.class),
+                    isDescendantOfA(withId(R.id.gr_root)))).perform(replaceText("missing"));
+            await(() -> app.backend.google.lastQuery.contains("query=missing")
+                    && instrumentationHasText("No reviews match the current filters."));
+            onView(withText("Filters and sort")).perform(click());
+            onView(withText("Clear Filters")).perform(click());
+            await(() -> instrumentationHasText("Test reviewer"));
+            onView(withText("Filters and sort")).perform(click());
+            onView(withContentDescription("Star rating")).perform(click());
+            onView(withText("2 stars")).inRoot(isPlatformPopup()).perform(click());
+            onView(withText("Apply")).perform(click());
+            await(() -> app.backend.google.lastQuery.contains("stars=2")
+                    && instrumentationHasText("No reviews match the current filters."));
+        }
+    }
+
+    @Test public void syncControlRemainsDisabledUntilSyncFinishes() {
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            open(scenario);
+            onView(withId(R.id.gr_sync)).perform(click());
+            await(() -> app.backend.google.syncRequests == 1);
+            onView(withId(R.id.gr_sync)).check(matches(not(isEnabled())));
+            app.backend.google.state = "CONNECTED";
+            await(() -> {
+                try { onView(withId(R.id.gr_sync)).check(matches(isEnabled())); return true; }
+                catch (AssertionError disabled) { return false; }
+            });
+        }
+    }
+
+    @Test public void nonAdminCannotEnterGoogleReviews() {
+        app.reset(false);
+        await(() -> !app.sessions().state().busy);
+        app.backend.role = "FOH";
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            app.sessions().login("test-admin", "test-password");
+            await(() -> !app.sessions().state().busy);
+            onView(withId(R.id.loginScreen)).check(matches(isDisplayed()));
+            onView(withContentDescription("Google Reviews")).check(doesNotExist());
+            assertEquals(0, app.backend.google.reads);
         }
     }
 

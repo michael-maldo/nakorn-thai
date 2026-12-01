@@ -2,6 +2,7 @@ package au.com.nakornthai.restaurant.googlereviews;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.client.MockRestServiceServer;
@@ -62,6 +63,12 @@ class GoogleBusinessClientTest {
         server.verify();
     }
 
+    @Test void providerRejectionDoesNotConfirmRevocation() {
+        server.expect(requestTo("https://oauth2.googleapis.com/revoke")).andRespond(withStatus(HttpStatus.BAD_REQUEST));
+        assertFalse(google.revoke("synthetic-refresh-token"));
+        server.verify();
+    }
+
     @Test void exposesRevokedGrantWithoutReturningProviderBody() {
         server.expect(requestTo(TOKEN)).andRespond(withStatus(HttpStatus.BAD_REQUEST)
                 .contentType(MediaType.APPLICATION_JSON).body("{\"error\":\"invalid_grant\",\"error_description\":\"private\"}"));
@@ -91,6 +98,43 @@ class GoogleBusinessClientTest {
         server.verify();
     }
 
+    @Test void honorsTheMostRestrictiveCacheDirectiveAcrossPages() {
+        server.expect(requestTo(REVIEWS + "?pageSize=50"))
+                .andRespond(withSuccess("{\"totalReviewCount\":0,\"nextPageToken\":\"next\"}", MediaType.APPLICATION_JSON)
+                        .header("Cache-Control", "private, max-age=1800"));
+        server.expect(requestTo(REVIEWS + "?pageSize=50&pageToken=next"))
+                .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON).header("Cache-Control", "no-store"));
+        assertFalse(google.reviews("access", "accounts/11/locations/22").reusableUntil().isAfter(java.time.Instant.now()));
+        var headers = new HttpHeaders();
+        headers.add("Cache-Control", "private, max-age=120");
+        headers.add("Age", "20");
+        var now = java.time.Instant.parse("2026-01-01T00:00:00Z");
+        assertEquals(now.plusSeconds(100), GoogleBusinessClient.cacheDeadline(headers, now));
+        server.verify();
+    }
+
+    @Test void respectsQuotaCooldownAcrossRequests() {
+        server.expect(requestTo(REVIEWS + "?pageSize=50")).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS)
+                .header("Retry-After", "120"));
+        assertThrows(GoogleBusinessClient.Failure.class, () -> google.reviews("access", "accounts/11/locations/22"));
+        assertThrows(GoogleBusinessClient.Failure.class, () -> google.reviews("access", "accounts/11/locations/22"));
+        var now = java.time.Instant.parse("2026-01-01T00:00:00Z");
+        assertEquals(now.plusSeconds(120), GoogleBusinessClient.retryDeadline("120", now));
+        assertEquals(now.plusSeconds(300), GoogleBusinessClient.retryDeadline("Thu, 1 Jan 2026 00:05:00 GMT", now));
+        assertEquals(now.plusSeconds(60), GoogleBusinessClient.retryDeadline("invalid", now));
+        server.verify();
+    }
+
+    @Test void doesNotReturnPartialSnapshotWhenLaterPageFails() {
+        server.expect(requestTo(REVIEWS + "?pageSize=50"))
+                .andRespond(withSuccess("{\"totalReviewCount\":1,\"nextPageToken\":\"next\"}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(REVIEWS + "?pageSize=50&pageToken=next")).andRespond(withStatus(HttpStatus.FORBIDDEN));
+        var error = assertThrows(GoogleBusinessClient.Failure.class,
+                () -> google.reviews("access", "accounts/11/locations/22"));
+        assertFalse(error.expired);
+        server.verify();
+    }
+
     @Test void checksAccountAndLocationResourceNames() {
         server.expect(requestTo("https://mybusinessaccountmanagement.googleapis.com/v1/accounts?pageSize=20"))
                 .andRespond(withSuccess("{\"accounts\":[{\"name\":\"accounts/11\"},{\"name\":\"https://untrusted.test\"}]}",
@@ -100,7 +144,7 @@ class GoogleBusinessClientTest {
                         {"locations":[{"name":"locations/22","title":"Restaurant",
                          "metadata":{"mapsUri":"https://www.google.com/maps/place/example"}}]}
                         """, MediaType.APPLICATION_JSON));
-        var locations = google.locations("access");
+        var locations = google.locations("access").locations();
         assertEquals(1, locations.size());
         assertEquals("accounts/11/locations/22", locations.getFirst().resource());
         assertNotNull(locations.getFirst().mapsUrl());

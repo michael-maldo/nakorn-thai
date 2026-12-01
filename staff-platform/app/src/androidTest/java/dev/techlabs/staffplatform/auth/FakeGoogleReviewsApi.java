@@ -12,10 +12,11 @@ public final class FakeGoogleReviewsApi {
     public volatile String state = "CONNECTED";
     public volatile String configurationStatus = "READY";
     public volatile int statusCode;
+    public volatile boolean hasRating = true;
     public volatile boolean featured, failPublication;
     public volatile CountDownLatch saving, release;
     public volatile String lastQuery = "";
-    public volatile int reads;
+    public volatile int reads, syncRequests;
     private JsonObject settings = object("{\"enabled\":false,\"maximum\":6,\"ordering\":\"NEWEST_SELECTED\"}");
 
     public boolean handles(String path) {
@@ -42,7 +43,11 @@ public final class FakeGoogleReviewsApi {
         lastQuery = path;
         HttpUrl url = HttpUrl.get("https://staff.example/" + path);
         String publication = url.queryParameter("publication");
-        if ("CONNECTED".equals(state) && (!"featured".equals(publication) || featured)) reviews.add(review());
+        String query = url.queryParameter("query");
+        String stars = url.queryParameter("stars");
+        if ("CONNECTED".equals(state) && (!"featured".equals(publication) || featured)
+                && (query == null || "test reviewer a test review.".contains(query.toLowerCase(java.util.Locale.ROOT)))
+                && (stars == null || "0".equals(stars) || "5".equals(stars))) reviews.add(review());
         result.add("reviews", reviews);
         result.addProperty("featuredCount", featured ? 1 : 0);
         result.addProperty("hasMore", false);
@@ -63,6 +68,10 @@ public final class FakeGoogleReviewsApi {
     }
 
     public JsonObject post(String path) {
+        if (path.endsWith("/sync")) {
+            state = "SYNCING";
+            syncRequests++;
+        }
         if (path.endsWith("/disconnect")) {
             state = "DISCONNECTED";
             return object("{\"revokedAtGoogle\":true}");
@@ -80,7 +89,7 @@ public final class FakeGoogleReviewsApi {
             result.addProperty("location", "accounts/1/locations/2");
             result.addProperty("businessName", "Test Restaurant");
             result.addProperty("totalReviews", 1);
-            result.addProperty("rating", 5.0);
+            if (hasRating) result.addProperty("rating", 4.599999904632568);
         }
         return result;
     }
