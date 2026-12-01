@@ -1,5 +1,7 @@
 package dev.techlabs.staffplatform.features.printer;
 
+import dev.techlabs.staffplatform.printing.formatting.TypographyComparisonDocketFormatter.ColumnMode;
+
 import dev.techlabs.staffplatform.printing.ui.PrinterManagementViewModel;
 
 import android.content.Intent;
@@ -96,6 +98,8 @@ public final class PrinterFragment extends Fragment {
             () -> {
               if (!filling) {
                 stopDiscovery();
+                if (vm.draft != null && !new String[] {"LAN", "CLASSIC", "BLE"}[b.printerTransport.getSelectedItemPosition()].equals(vm.draft.type))
+                  b.printerEnhancedTypography.setChecked(false);
                 capture();
               }
               capabilities();
@@ -107,25 +111,36 @@ public final class PrinterFragment extends Fragment {
                   && vm.draft != null
                   && !vm.draft.driver.equals(
                       drivers.get(b.printerDriver.getSelectedItemPosition()).id()))
-                b.printerCompatible.setChecked(false);
+                { b.printerCompatible.setChecked(false); b.printerEnhancedTypography.setChecked(false); }
               capabilities();
             }));
+    b.printerPaper.setOnItemSelectedListener(selected(() -> {
+      if (!filling && vm.draft != null
+          && (b.printerPaper.getSelectedItemPosition() == 1 ? 80 : 58) != vm.draft.paperWidth)
+        b.printerEnhancedTypography.setChecked(false);
+    }));
     b.printerEndpoint.addTextChangedListener(
         new android.text.TextWatcher() {
           public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
 
           public void onTextChanged(CharSequence s, int start, int before, int count) {
-            if (!filling) b.printerCompatible.setChecked(false);
+            if (!filling) { b.printerCompatible.setChecked(false); b.printerEnhancedTypography.setChecked(false); }
           }
 
           public void afterTextChanged(android.text.Editable e) {}
         });
+    b.printerPort.addTextChangedListener(new android.text.TextWatcher() {
+      public void beforeTextChanged(CharSequence s,int start,int count,int after) {}
+      public void onTextChanged(CharSequence s,int start,int before,int count) {
+        if (!filling) b.printerEnhancedTypography.setChecked(false);
+      }
+      public void afterTextChanged(android.text.Editable e) {}
+    });
     b.addPrinter.setOnClickListener(x -> edit(new PrinterProfile()));
     b.cancelPrinter.setOnClickListener(
         x -> {
           stopDiscovery();
-          vm.editing = false;
-          vm.draft = null;
+          vm.cancelEditing();
           renderEditing();
         });
     b.savePrinter.setOnClickListener(
@@ -133,11 +148,13 @@ public final class PrinterFragment extends Fragment {
           if (!vm.available()) { vm.message.setValue(dev.techlabs.staffplatform.printing.auth.PrinterAccess.DENIED); return; }
           try {
             capture();
-            vm.draft.validate();
-            vm.save(vm.draft.copy(), false);
-            vm.editing = false;
+            PrinterProfile submitted = vm.draft.copy();
+            submitted.name = submitted.name.trim();
+            submitted.endpoint = submitted.endpoint.trim();
+            submitted.timezone = submitted.timezone.trim();
+            submitted.validate();
+            vm.save(submitted, false);
             stopDiscovery();
-            renderEditing();
           } catch (Exception e) {
             b.discoveryStatus.setText(e.getMessage());
           }
@@ -159,8 +176,7 @@ public final class PrinterFragment extends Fragment {
     vm.authorizationChanged.observe(getViewLifecycleOwner(), ignored -> {
       if (!vm.available()) {
         stopDiscovery();
-        vm.editing = false;
-        vm.draft = null;
+        vm.cancelEditing();
       }
       boolean busy = Boolean.TRUE.equals(vm.busy.getValue());
       b.addPrinter.setEnabled(!busy && vm.available());
@@ -202,8 +218,8 @@ public final class PrinterFragment extends Fragment {
   private void edit(PrinterProfile p) {
     if (!vm.available() || Boolean.TRUE.equals(vm.busy.getValue())) return;
     stopDiscovery();
-    vm.draft = p.copy();
-    vm.editing = true;
+    vm.beginEditing(p);
+    if (!vm.editing) return;
     fill();
     renderEditing();
   }
@@ -213,7 +229,7 @@ public final class PrinterFragment extends Fragment {
     PrinterProfile p = vm.draft;
     b.printerName.setText(p.name);
     b.printerEndpoint.setText(p.endpoint);
-    b.printerPort.setText(String.valueOf(p.port));
+    b.printerPort.setText(vm.draftPortText == null ? String.valueOf(p.port) : vm.draftPortText);
     b.printerTimezone.setText(p.timezone);
     b.printerTransport.setSelection("LAN".equals(p.type) ? 0 : "CLASSIC".equals(p.type) ? 1 : 2);
     b.printerDriver.setSelection(
@@ -223,9 +239,10 @@ public final class PrinterFragment extends Fragment {
             .orElse(0));
     b.printerPaper.setSelection(p.paperWidth == 80 ? 1 : 0);
     b.printerAssignment.setSelection("FOH".equals(p.assignment) ? 1 : 0);
-    b.printerDocketFormat.setSelection("DETAILED_ONLINE".equals(p.docketFormat) ? 1 : 0);
+    b.printerDocketFormat.setSelection("DETAILED_PICKUP".equals(p.docketFormat) ? 2 : "DETAILED_ONLINE".equals(p.docketFormat) ? 1 : 0);
     b.printerEnabled.setChecked(p.enabled);
     b.printerCompatible.setChecked(p.compatibilityConfirmed);
+    b.printerEnhancedTypography.setChecked(p.tmM30iiTypographyConfirmed);
     b.printerIdentity.setText(
         "Manufacturer: "
             + p.manufacturer
@@ -243,21 +260,23 @@ public final class PrinterFragment extends Fragment {
   private void capture() {
     if (b == null || vm.draft == null) return;
     PrinterProfile p = vm.draft;
-    p.name = b.printerName.getText().toString().trim();
-    p.endpoint = b.printerEndpoint.getText().toString().trim();
+    p.name = b.printerName.getText().toString();
+    p.endpoint = b.printerEndpoint.getText().toString();
+    vm.draftPortText = b.printerPort.getText().toString();
     try {
-      p.port = Integer.parseInt(b.printerPort.getText().toString());
+      p.port = Integer.parseInt(vm.draftPortText);
     } catch (NumberFormatException e) {
       p.port = 0;
     }
-    p.timezone = b.printerTimezone.getText().toString().trim();
+    p.timezone = b.printerTimezone.getText().toString();
     p.type = new String[] {"LAN", "CLASSIC", "BLE"}[b.printerTransport.getSelectedItemPosition()];
     p.driver = drivers.get(b.printerDriver.getSelectedItemPosition()).id();
     p.paperWidth = b.printerPaper.getSelectedItemPosition() == 1 ? 80 : 58;
     p.assignment = b.printerAssignment.getSelectedItemPosition() == 1 ? "FOH" : "Kitchen";
-    p.docketFormat = b.printerDocketFormat.getSelectedItemPosition() == 1 ? "DETAILED_ONLINE" : "KITCHEN";
+    p.docketFormat = new String[] {"KITCHEN", "DETAILED_ONLINE", "DETAILED_PICKUP"}[b.printerDocketFormat.getSelectedItemPosition()];
     p.enabled = b.printerEnabled.isChecked();
     p.compatibilityConfirmed = b.printerCompatible.isChecked();
+    p.tmM30iiTypographyConfirmed = b.printerEnhancedTypography.isChecked();
   }
 
   private void capabilities() {
@@ -338,16 +357,7 @@ public final class PrinterFragment extends Fragment {
           row,
           "Print Test Docket",
           busy || !new PrinterDriverRegistry().get(p.driver).canPrint(p),
-          () ->
-              new MaterialAlertDialogBuilder(requireContext())
-                  .setTitle("Print one test docket?")
-                  .setMessage(
-                      "Confirm the selected endpoint belongs to your printer. This sends one ASCII"
-                          + " test only. Physical output cannot be confirmed by the app. If an"
-                          + " earlier attempt was uncertain, inspect the paper before proceeding.")
-                  .setNegativeButton("Cancel", null)
-                  .setPositiveButton("Send test", (d, w) -> diagnose(p, true))
-                  .show());
+          () -> showPrinterDiagnostics(p));
       button(
           row,
           p.enabled ? "Disable" : "Enable",
@@ -384,13 +394,60 @@ public final class PrinterFragment extends Fragment {
     row.addView(button, new LinearLayout.LayoutParams(-1, -2));
   }
 
+  private void showPrinterDiagnostics(PrinterProfile p) {
+    String session = vm.diagnosticSession();
+    if (session == null) return;
+    View content=getLayoutInflater().inflate(R.layout.dialog_printer_diagnostics,null,false);
+    ((TextView)content.findViewById(R.id.diagnosticPrinter)).setText(p.name+" · "+p.paperWidth+" mm");
+    RadioGroup choices=content.findViewById(R.id.diagnosticChoices);
+    CheckBox confirm=content.findViewById(R.id.diagnosticConfirmModel);
+    View modeSection = content.findViewById(R.id.diagnosticModeSection);
+    RadioGroup modes = content.findViewById(R.id.diagnosticColumnModes);
+    androidx.appcompat.app.AlertDialog dialog=new MaterialAlertDialogBuilder(requireContext())
+        .setTitle("Printer diagnostics").setView(content)
+        .setNegativeButton("Cancel",null)
+        .setPositiveButton("Print test docket",null).create();
+    dialog.setOnShowListener(ignored -> {
+      Button print=dialog.getButton(android.app.Dialog.BUTTON_POSITIVE);
+      Runnable update = () -> {
+        int choice = choices.getCheckedRadioButtonId();
+        boolean comparison = choice == R.id.diagnosticComparison;
+        boolean requiresConfirmation = comparison || choice == R.id.diagnosticTypography;
+        confirm.setVisibility(requiresConfirmation ? View.VISIBLE : View.GONE);
+        modeSection.setVisibility(comparison ? View.VISIBLE : View.GONE);
+        print.setEnabled((!requiresConfirmation || confirm.isChecked())
+            && (!comparison || modes.getCheckedRadioButtonId() != View.NO_ID));
+      };
+      choices.setOnCheckedChangeListener((group,id) -> update.run());
+      modes.setOnCheckedChangeListener((group,id) -> update.run());
+      confirm.setOnCheckedChangeListener((button,checked) -> update.run());
+      print.setOnClickListener(v -> {
+        int choice = choices.getCheckedRadioButtonId();
+        ColumnMode comparison = null;
+        if (choice == R.id.diagnosticComparison) {
+          int mode = modes.getCheckedRadioButtonId();
+          if (mode == View.NO_ID) return;
+          comparison = mode == R.id.diagnosticStandardColumns ? ColumnMode.STANDARD : ColumnMode.ALTERNATE;
+        }
+        dialog.dismiss();
+        diagnose(p, true, choice == R.id.diagnosticTypography, confirm.isChecked(), session, comparison);
+      });
+      update.run();
+    });
+    dialog.show();
+  }
+
   private void diagnose(PrinterProfile p, boolean print) {
+    diagnose(p, print, false, false, null, null);
+  }
+
+  private void diagnose(PrinterProfile p, boolean print, boolean calibration, boolean confirmed, String expectedSession, ColumnMode comparison) {
     if (!vm.available()) return;
     String[] required = "LAN".equals(p.type) ? lanPermissions()
         : android.os.Build.VERSION.SDK_INT >= 31
             ? new String[]{android.Manifest.permission.BLUETOOTH_CONNECT} : new String[0];
     if (!ensurePermissions(required)) return;
-    vm.diagnose(p, print);
+    vm.diagnose(p, print, calibration, confirmed, expectedSession, comparison);
   }
 
   private void startDiscovery() {
@@ -420,10 +477,14 @@ public final class PrinterFragment extends Fragment {
                           capture();
                           vm.draft.name = device.name;
                           vm.draft.endpoint = device.identifier;
-                          if (device.port > 0) vm.draft.port = device.port;
+                          if (device.port > 0) {
+                            vm.draft.port = device.port;
+                            vm.draftPortText = Integer.toString(device.port);
+                          }
                           vm.draft.discoveredServices = device.services;
                           vm.draft.driver = "unsupported";
                           vm.draft.compatibilityConfirmed = false;
+                          vm.draft.tmM30iiTypographyConfirmed = false;
                           stopDiscovery();
                           fill();
                         });
@@ -460,6 +521,7 @@ public final class PrinterFragment extends Fragment {
 
   @Override
   public void onDestroyView() {
+    if (vm != null && vm.editing) capture();
     stopDiscovery();
     b = null;
     super.onDestroyView();

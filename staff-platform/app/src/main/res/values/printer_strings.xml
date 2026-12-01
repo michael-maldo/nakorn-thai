@@ -6,5 +6,6 @@
     <string-array name="printer_docket_formats">
         <item>Kitchen only (default)</item>
         <item>Detailed online order</item>
+        <item>Detailed Pickup Docket</item>
     </string-array>
 </resources>

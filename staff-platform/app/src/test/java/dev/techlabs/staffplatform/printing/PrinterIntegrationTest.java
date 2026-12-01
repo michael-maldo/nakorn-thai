@@ -51,6 +51,40 @@ public class PrinterIntegrationTest {
         assertEquals("Kitchen", new PrinterConfigurationRepository(store, new TestPrinterAuthorization(true)).load().get(0).name);
     }
 
+    @Test public void pickupLayoutPersistsWithoutChangingExistingDefault() {
+        MemoryStore store = new MemoryStore();
+        PrinterProfile pickup=profile(), existing=profile();
+        pickup.docketFormat="DETAILED_PICKUP"; pickup.tmM30iiTypographyConfirmed=true;
+        PrinterConfigurationRepository repo=new PrinterConfigurationRepository(store,new TestPrinterAuthorization(true));
+        repo.save(Arrays.asList(pickup,existing));
+        List<PrinterProfile> loaded=new PrinterConfigurationRepository(store,new TestPrinterAuthorization(true)).load();
+        assertEquals("DETAILED_PICKUP",loaded.get(0).docketFormat);
+        assertTrue(loaded.get(0).tmM30iiTypographyConfirmed);
+        assertEquals("KITCHEN",loaded.get(1).docketFormat);
+        assertFalse(loaded.get(1).tmM30iiTypographyConfirmed);
+    }
+
+    @Test public void savingKnownProfileRetainsUnsupportedAndMalformedEntries() {
+        MemoryStore store = new MemoryStore();
+        PrinterConfigurationRepository repo = new PrinterConfigurationRepository(store, new TestPrinterAuthorization(true));
+        PrinterProfile known = profile();
+        repo.save(Collections.singletonList(known));
+        var root = com.google.gson.JsonParser.parseString(store.json).getAsJsonObject();
+        var unsupported = new com.google.gson.Gson().toJsonTree(profile()).getAsJsonObject();
+        unsupported.addProperty("docketFormat", "FUTURE_LAYOUT");
+        root.getAsJsonArray("profiles").add(unsupported);
+        root.getAsJsonArray("profiles").add("malformed");
+        store.json = root.toString();
+        var profiles = repo.load();
+        assertEquals(1, profiles.size());
+        profiles.get(0).port = 9101;
+        repo.save(profiles);
+        var saved = com.google.gson.JsonParser.parseString(store.json).getAsJsonObject().getAsJsonArray("profiles");
+        assertEquals(unsupported, saved.get(1));
+        assertEquals("malformed", saved.get(2).getAsString());
+        assertEquals(9101, repo.load().get(0).port);
+    }
+
     @Test public void malformedAndFutureConfigurationCannotBeOverwritten() {
         for (String invalid : Arrays.asList("broken", "{\"schemaVersion\":2,\"profiles\":[]}")) {
             MemoryStore store = new MemoryStore(); store.json = invalid;

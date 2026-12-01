@@ -12,6 +12,7 @@ public final class TestPrinterAuthorization implements PrinterAuthorization {
   public TestPrinterAuthorization(boolean authorized) { if (authorized) key = "test-session-0"; }
   public synchronized String sessionKey(Operation operation) { return allowed.contains(operation) ? key : null; }
   public AutoCloseable observe(Runnable changed) { listeners.add(changed); return () -> listeners.remove(changed); }
+  public void notifyUnchanged() { changed(); }
   public void revoke() { key = null; changed(); }
   public void newSession() { key = "test-session-" + ++incarnation; changed(); }
   public void deny(Operation operation) {

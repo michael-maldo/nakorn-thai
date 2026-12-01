@@ -8,6 +8,7 @@ import dev.techlabs.staffplatform.ordering.ui.OrderPresentation;
 import dev.techlabs.staffplatform.printing.KitchenDocketService;
 import dev.techlabs.staffplatform.printing.auth.PrinterAuthorization;
 import dev.techlabs.staffplatform.printing.data.PrinterConfigurationRepository;
+import dev.techlabs.staffplatform.printing.formatting.DetailedPickupDocketFormatter;
 import dev.techlabs.staffplatform.printing.formatting.OnlineOrderDocketFormatter;
 import dev.techlabs.staffplatform.printing.formatting.OrderDocketFormatter;
 import dev.techlabs.staffplatform.printing.model.PrinterProfile;
@@ -71,6 +72,52 @@ public class ComboDocketTest {
       assertTrue(detailed.contains("$23.36"));
       assertTrue(detailed.contains("$179.06"));
       assertFalse(detailed.contains("$11.90"));
+    }
+  }
+
+  @Test public void recoveredPickupLayoutKeepsComboAndFinancialSnapshots() throws Exception {
+    var gson = new Gson();
+    for (int paper : new int[]{58, 80}) {
+      for (boolean comboOnly : new boolean[]{false, true}) {
+        var fixture = gson.toJsonTree(snapshot()).getAsJsonObject();
+        fixture.addProperty("status", "NEW");
+        fixture.remove("estimatedReadyAt");
+        fixture.addProperty("paymentReference", "SAFE-REF");
+        if (comboOnly) fixture.add("items", new com.google.gson.JsonArray());
+        var profile = profile(paper);
+        profile.docketFormat = "DETAILED_PICKUP";
+        profile.tmM30iiTypographyConfirmed = true;
+        byte[] bytes = DetailedPickupDocketFormatter.format(profile, gson.fromJson(fixture, Order.class));
+        String raw = new String(bytes, StandardCharsets.US_ASCII);
+        assertTrue(raw.contains("\u001bM\u0000"));
+        assertTrue(raw.contains("\u001b30\u001dB\u0001"));
+        assertTrue(raw.contains("\u001d!\u0011\u001bE\u0001Total"));
+        int columns = paper == 58 ? 16 : 24;
+        String a5 = "\u001d!\u0010\u001bE\u0001";
+        int start = raw.indexOf(a5);
+        assertTrue(start >= 0);
+        int end = raw.indexOf("\u001bE\u0000\u001d!\u0000", start);
+        assertTrue(end > start);
+        String[] comboLines = raw.substring(start + a5.length(), end).split("\n");
+        String comboPrice = "$139.80";
+        assertEquals(" ".repeat(columns - comboPrice.length()) + comboPrice, comboLines[comboLines.length - 1]);
+        for (String line : comboLines) assertTrue(line, line.length() <= columns);
+        assertEquals("2 x Family Dinner Combo", String.join(" ", Arrays.copyOf(comboLines, comboLines.length - 1))
+            .replaceAll("\\s+", " ").trim());
+        assertTrue(raw.endsWith("\u001dVB\u0000"));
+        String docket = raw.replaceAll("\u001b[@2]|\u001b3[0]|\u001b[MaE][\u0000\u0001]|\u001d[!B][\u0000\u0001\u0010\u0011]|\u001dVB\u0000", "");
+        for (String line : docket.split("\n")) assertTrue(line, line.length() <= (paper == 58 ? 32 : 48));
+        String words = docket.replaceAll("\\s+", " ");
+        assertTrue(words, words.contains("2 x Family") && words.contains("Dinner Combo"));
+        assertTrue(words, words.contains("4 x Pad Thai") && words.contains("4 x Steamed Rice"));
+        assertTrue(words, words.contains("8 x Sauce served separately") && words.contains("$0.00"));
+        assertTrue(words, words.contains("Fixture Holiday") && words.contains("Holiday surcharge (15%) $23.36"));
+        assertTrue(words, words.contains("Subtotal $155.70") && words.contains("Total $179.06"));
+        assertTrue(words, words.contains("SAFE-REF") && words.contains("Payment status"));
+        assertFalse(words, words.contains("Pickup time"));
+        assertEquals(words, !comboOnly, java.util.regex.Pattern.compile("\\bVegetable\\b").matcher(words).find());
+        assertEquals(words, !comboOnly, words.contains("$15.90"));
+      }
     }
   }
 

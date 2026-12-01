@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content">
+ <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="20dp">
+  <TextView android:id="@+id/diagnosticPrinter" android:layout_width="match_parent" android:layout_height="wrap_content" android:textStyle="bold" android:textSize="16sp"/>
+  <RadioGroup android:id="@+id/diagnosticChoices" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+   <com.google.android.material.radiobutton.MaterialRadioButton android:id="@+id/diagnosticStandard" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="Standard test docket" android:checked="true"/>
+   <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="48dp" android:paddingEnd="8dp" android:text="Verify basic printing and connectivity."/>
+   <com.google.android.material.radiobutton.MaterialRadioButton android:id="@+id/diagnosticTypography" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="Typography calibration"/>
+   <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="48dp" android:paddingEnd="8dp" android:text="Compare native fonts, character sizes, bold formatting and printable width."/>
+   <com.google.android.material.radiobutton.MaterialRadioButton android:id="@+id/diagnosticComparison" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="Typography comparison (S1–S8)"/>
+  </RadioGroup>
+  <LinearLayout android:id="@+id/diagnosticModeSection" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+   <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Select the printer’s confirmed column mode."/>
+   <RadioGroup android:id="@+id/diagnosticColumnModes" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+    <com.google.android.material.radiobutton.MaterialRadioButton android:id="@+id/diagnosticStandardColumns" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Standard (48 / 35 columns)"/>
+    <com.google.android.material.radiobutton.MaterialRadioButton android:id="@+id/diagnosticAlternateColumns" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Alternate (42 / 32 columns)"/>
+   </RadioGroup>
+  </LinearLayout>
+  <com.google.android.material.checkbox.MaterialCheckBox android:id="@+id/diagnosticConfirmModel" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:visibility="gone" android:text="I confirm the selected printer is an Epson TM-m30II"/>
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Check the selected endpoint. If an earlier print outcome was uncertain, inspect the paper before retrying."/>
+ </LinearLayout>
+</ScrollView>

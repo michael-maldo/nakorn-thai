@@ -16,6 +16,7 @@ public final class OrderMonitor {
   private final OrderSession identity;
   private final NewOrderTracker alerts = new NewOrderTracker();
   private Consumer<BoardState> listener = state -> {};
+  private java.util.function.BiConsumer<List<Order>,Long> incoming = (snapshot, generation) -> {};
   private List<Order> orders = Collections.emptyList();
   private ScheduledFuture<?> scheduled;
   private boolean foreground, loading, busy, blocked, refreshAgain, successfulNotice;
@@ -33,6 +34,10 @@ public final class OrderMonitor {
   public synchronized void setListener(Consumer<BoardState> listener) {
     this.listener = listener;
     emit();
+  }
+
+  public synchronized void setIncomingListener(java.util.function.BiConsumer<List<Order>,Long> listener) {
+    incoming = Objects.requireNonNull(listener);
   }
 
   public synchronized BoardState snapshot() {
@@ -140,6 +145,15 @@ public final class OrderMonitor {
         failures = Math.min(3, failures + 1);
       }
       emit();
+      if (failure == null && foreground && identity.current() != null) {
+        try { incoming.accept(next, principal); }
+        catch (RuntimeException failureToQueue) {
+          java.util.logging.Logger.getLogger(OrderMonitor.class.getName()).warning("Automatic docket coordination failed; review incoming orders.");
+          notice="Automatic docket coordination failed. Review incoming orders.";
+          successfulNotice=false;
+          emit();
+        }
+      }
       if (foreground && identity.current() != null) {
         long delay = refreshAgain ? 0 : Math.min(60, 15L * (1L << Math.max(0, failures - 1)));
         refreshAgain = false;

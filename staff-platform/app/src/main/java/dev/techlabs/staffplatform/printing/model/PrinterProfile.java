@@ -15,6 +15,8 @@ public final class PrinterProfile {
       timezone = "Australia/Melbourne";
   public int port = 9100, paperWidth = 58;
   public boolean enabled = true, compatibilityConfirmed = false;
+  // Explicit operator confirmation for this endpoint; never inferred from generic ESC/POS.
+  public boolean tmM30iiTypographyConfirmed = false;
   public String manufacturer = "Unknown",
       model = "Unknown",
       discoveredServices = "",
@@ -47,7 +49,7 @@ public final class PrinterProfile {
       throw new IllegalArgumentException("Select a Bluetooth device");
     if (!Arrays.asList("Kitchen", "FOH").contains(assignment))
       throw new IllegalArgumentException("Invalid assignment");
-    if (docketFormat == null || !Arrays.asList("KITCHEN", "DETAILED_ONLINE").contains(docketFormat))
+    if (docketFormat == null || !Arrays.asList("KITCHEN", "DETAILED_ONLINE", "DETAILED_PICKUP").contains(docketFormat))
       throw new IllegalArgumentException("Invalid docket layout");
     if (driver == null || !driver.matches("[a-zA-Z0-9_-]{1,64}"))
       throw new IllegalArgumentException("Unknown driver");

@@ -38,6 +38,14 @@ public final class FakeAuthBackend implements AuthBackend {
     if (!allowed.getAsBoolean()) throw new ApiFailure(401,"Session changed.");
     if (google.handles(path)) return google.readOrPut(path, body);
     if (testimonials.handles(path)) return testimonials.request(path, body);
+    if (path.matches("api/staff/orders/[^/]+")) {
+      String orderId = path.substring("api/staff/orders/".length());
+      for (var entry : com.google.gson.JsonParser.parseString(orderFixture).getAsJsonArray()) {
+        var order = entry.getAsJsonObject();
+        if (orderId.equals(order.get("id").getAsString())) return order;
+      }
+      throw new ApiFailure(404, "Fixture order missing");
+    }
     if (path.contains("/audit?"))
       return com.google.gson.JsonParser.parseString("{\"entries\":[],\"totalElements\":0}").getAsJsonObject();
     if (path.startsWith("api/staff/timekeeping/entries?staffUserId="))

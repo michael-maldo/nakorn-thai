@@ -48,6 +48,10 @@ public final class PrinterConfigurationRepository {
   }
 
   public synchronized List<PrinterProfile> load() {
+    return load(new JsonArray());
+  }
+
+  private List<PrinterProfile> load(JsonArray skipped) {
     warning = "";
     List<PrinterProfile> result = new ArrayList<>();
     try {
@@ -75,7 +79,8 @@ public final class PrinterConfigurationRepository {
           if (!ids.add(p.id)) throw new Exception();
           result.add(p);
         } catch (Exception bad) {
-          warning = "Invalid profiles skipped. Reconfigure affected devices.";
+          skipped.add(e);
+          warning = "Unsupported or invalid printer profiles were retained but are unavailable.";
         }
       }
     } catch (Exception bad) {
@@ -93,7 +98,8 @@ public final class PrinterConfigurationRepository {
   public synchronized void save(List<PrinterProfile> profiles, PrinterAccess.Lease owner) {
     PrinterAccess.Lease access = PrinterAccess.acquire(authorization, CONFIGURE);
     owner.require(CONFIGURE);
-    load();
+    JsonArray skipped = new JsonArray();
+    load(skipped);
     if (warning.contains("saving is blocked")) throw new IllegalStateException(warning);
     Set<String> ids = new HashSet<>();
     for (PrinterProfile p : profiles) {
@@ -102,7 +108,9 @@ public final class PrinterConfigurationRepository {
     }
     JsonObject o = new JsonObject();
     o.addProperty("schemaVersion", 1);
-    o.add("profiles", new Gson().toJsonTree(profiles));
+    JsonArray stored = new Gson().toJsonTree(profiles).getAsJsonArray();
+    stored.addAll(skipped);
+    o.add("profiles", stored);
     String json = o.toString();
     owner.require(CONFIGURE);
     access.check();

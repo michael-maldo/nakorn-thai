@@ -1,5 +1,7 @@
 package dev.techlabs.staffplatform.printing.ui;
 
+import dev.techlabs.staffplatform.printing.formatting.TypographyComparisonDocketFormatter.ColumnMode;
+
 import android.app.Application;
 import androidx.lifecycle.*;
 import dev.techlabs.staffplatform.printing.connection.*;
@@ -25,6 +27,24 @@ public final class PrinterManagementViewModel extends AndroidViewModel {
   private boolean working = true;
   public PrinterProfile draft;
   public boolean editing;
+  public String draftPortText;
+  private String editorSession;
+
+  public void beginEditing(PrinterProfile profile) {
+    String key = authorization.sessionKey(CONFIGURE);
+    if (key == null || key.isEmpty()) return;
+    draft = profile.copy();
+    draftPortText = null;
+    editorSession = key;
+    editing = true;
+  }
+
+  public void cancelEditing() {
+    editing = false;
+    draft = null;
+    draftPortText = null;
+    editorSession = null;
+  }
 
   private volatile boolean closed;
   private final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
@@ -57,13 +77,19 @@ public final class PrinterManagementViewModel extends AndroidViewModel {
         return () -> { closing.remove(changed); parent.close(); };
       }
     };
-    authorizationSubscription = authorization.observe(() -> main.post(() -> {
-      if (closed) return;
-      draft = null;
-      editing = false;
-      authorizationChanged.setValue(true);
-      message.setValue(available() ? "Printer authorization updated." : PrinterAccess.DENIED);
-    }));
+    authorizationSubscription = authorization.observe(() -> {
+      // Capture the notification's key before dispatch: a rapid revoke/relogin must not
+      // be mistaken for a harmless update when the main thread later processes it.
+      final String notifiedKey = authorization.sessionKey(CONFIGURE);
+      main.post(() -> {
+        if (closed) return;
+        String currentKey = authorization.sessionKey(CONFIGURE);
+        if (editing && (!Objects.equals(editorSession, notifiedKey)
+            || !Objects.equals(editorSession, currentKey))) cancelEditing();
+        authorizationChanged.setValue(true);
+        if (currentKey == null) message.setValue(PrinterAccess.DENIED);
+      });
+    });
     diagnostics = new PrinterDiagnostics(
         connections == null ? new AndroidPrinterConnections(a, timer, authorization) : connections,
         executor, timer, 8000, authorization);
@@ -113,6 +139,15 @@ public final class PrinterManagementViewModel extends AndroidViewModel {
     final PrinterProfile snapshot;
     try { snapshot = p.copy(); }
     catch (RuntimeException invalid) { message.setValue("Invalid printer profile"); finish(); return; }
+    final boolean editorSave = !remove && editing && draft != null && draft.id.equals(snapshot.id);
+    final String saveSession = editorSession;
+    if (editorSave && !owner.belongsTo(saveSession)) {
+      cancelEditing();
+      authorizationChanged.setValue(true);
+      message.setValue(PrinterAccess.DENIED);
+      finish();
+      return;
+    }
     try {
       executor.execute(() -> {
         try {
@@ -124,6 +159,13 @@ public final class PrinterManagementViewModel extends AndroidViewModel {
           current = next;
           profiles.postValue(new ArrayList<>(current));
           message.postValue(remove ? "Printer removed" : "Printer profile saved; physical output remains unverified");
+          if (editorSave) main.post(() -> {
+            if (!closed && owner.valid() && editing && draft != null
+                && snapshot.id.equals(draft.id) && Objects.equals(saveSession, editorSession)) {
+              cancelEditing();
+              authorizationChanged.setValue(true);
+            }
+          });
         } catch (Exception failure) {
           message.postValue(failure.getMessage());
         } finally { finish(); }
@@ -136,14 +178,35 @@ public final class PrinterManagementViewModel extends AndroidViewModel {
     busy.postValue(false);
   }
 
+  public String diagnosticSession() { return authorization.sessionKey(CONFIGURE); }
+
   public void diagnose(PrinterProfile p, boolean print) {
+    diagnose(p, print, false, false, null);
+  }
+
+  public void diagnose(PrinterProfile p, boolean print, boolean calibration, boolean modelConfirmed,
+      String expectedSession) {
+    diagnose(p, print, calibration, modelConfirmed, expectedSession, null);
+  }
+
+  public void diagnose(PrinterProfile p, boolean print, boolean calibration, boolean modelConfirmed,
+      String expectedSession, ColumnMode comparison) {
+    if ((calibration || comparison != null) && (!print || !modelConfirmed)) {
+      message.setValue("Confirm the selected printer is an Epson TM-m30II."); return;
+    }
+    if (expectedSession != null && !expectedSession.equals(diagnosticSession())) {
+      message.setValue(PrinterAccess.DENIED); return;
+    }
     PrinterAccess.Lease owner = print ? begin(CONFIGURE, DIAGNOSE, CONNECT, PRINT)
         : begin(CONFIGURE, DIAGNOSE, CONNECT);
     if (owner == null) return;
+    if (expectedSession != null && !expectedSession.equals(diagnosticSession())) {
+      message.setValue(PrinterAccess.DENIED); finish(); return;
+    }
     final PrinterProfile snapshot;
     try { snapshot = p.copy(); }
     catch (RuntimeException invalid) { message.setValue("Invalid printer profile"); finish(); return; }
-    if (!diagnostics.run(snapshot, print, owner::valid,
+    if (!diagnostics.run(snapshot, print, calibration, modelConfirmed, comparison, owner::valid,
         s -> record(snapshot, s, owner),
         s -> {
           try {

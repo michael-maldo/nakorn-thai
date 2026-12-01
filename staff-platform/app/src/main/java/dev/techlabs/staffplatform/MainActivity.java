@@ -42,6 +42,14 @@ public class MainActivity extends AppCompatActivity {
     private dev.techlabs.staffplatform.identity.ui.AuthViewModel auth;
     private dev.techlabs.staffplatform.ordering.ui.OrdersViewModel orders;
     private android.media.ToneGenerator orderTone;
+    private boolean printerAttention;
+    private void showPrinterAttention() {
+        TextView connection=findViewById(R.id.orderConnection);
+        if(connection==null)return;
+        String marker=" · Printer review required";
+        String text=connection.getText().toString().replace(marker,"");
+        connection.setText(printerAttention?text+marker:text);
+    }
 
     public void navigateToOrders() {
         if (!auth.sessions().isAdmin()) return;
@@ -126,6 +134,7 @@ public class MainActivity extends AppCompatActivity {
                     + (state.lastSync == 0 ? "" : " · Last sync "
                     + dev.techlabs.staffplatform.ordering.ui.OrderPresentation.time(
                         java.time.Instant.ofEpochMilli(state.lastSync).toString()) + " (Melbourne)"));
+            showPrinterAttention();
             ((TextView) findViewById(R.id.orderAlertText))
                     .setText(getString(R.string.ord_dashboard_alert_body, state.unacknowledged));
             findViewById(R.id.orderAlertBar).setVisibility(
@@ -150,6 +159,13 @@ public class MainActivity extends AppCompatActivity {
                 }
             }
         });
+
+        orders.automaticPrintingStatus.observe(this, value -> {
+            printerAttention=auth.sessions().isAdmin() && value!=null
+                    && (value.contains("review required") || value.contains("printing paused"));
+            showPrinterAttention();
+        });
+        findViewById(R.id.orderConnection).setOnClickListener(v -> { if(printerAttention) navigateToOrders(); });
 
         // The Activity builds the navigation definitions
         // It returns this object tree

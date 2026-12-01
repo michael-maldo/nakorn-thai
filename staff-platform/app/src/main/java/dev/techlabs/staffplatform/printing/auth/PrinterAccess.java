@@ -28,6 +28,8 @@ public final class PrinterAccess {
       for (Operation operation : operations)
         if (!session.equals(authorization.sessionKey(operation))) throw new SecurityException(DENIED);
     }
+    /** Bind a request to the session that produced its source data. */
+    public boolean belongsTo(String expected) { return expected != null && expected.equals(session); }
     public void require(Operation operation) {
       if (!operations.contains(operation)) throw new SecurityException(DENIED);
       check();
