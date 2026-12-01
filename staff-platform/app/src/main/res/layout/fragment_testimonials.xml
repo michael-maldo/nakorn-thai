@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/testimonialRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:padding="20dp"
+        android:orientation="vertical">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="Homepage testimonials" android:textAppearance="?attr/textAppearanceHeadlineSmall" />
+        <TextView android:id="@+id/testimonialMessage" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:accessibilityLiveRegion="polite" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/testimonialRefresh"
+            android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Refresh testimonials" />
+        <LinearLayout android:id="@+id/testimonialWorkspace" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:visibility="gone">
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="Website display" android:textAppearance="?attr/textAppearanceTitleLarge" />
+            <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/testimonialEnabled"
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Publish selected testimonials" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:labelFor="@+id/testimonialMaximum" android:text="Maximum displayed" />
+            <Spinner android:id="@+id/testimonialMaximum" android:layout_width="match_parent" android:layout_height="48dp" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:labelFor="@+id/testimonialOrder" android:text="Display order" />
+            <Spinner android:id="@+id/testimonialOrder" android:layout_width="match_parent" android:layout_height="48dp" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/testimonialSaveSettings"
+                android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Save display settings" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/testimonialPreview"
+                android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Preview homepage collection" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="Direct customer testimonials" android:textAppearance="?attr/textAppearanceTitleLarge" />
+            <LinearLayout android:id="@+id/testimonialEntries" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:orientation="vertical" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/testimonialOpenForm"
+                android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Record customer testimonial" />
+            <LinearLayout android:id="@+id/testimonialForm" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" android:visibility="gone">
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="Record the exact wording and public name approved by the customer. Keep private contact details and the original permission evidence in your restricted records." />
+                <EditText android:id="@+id/testimonialWording" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:hint="Approved testimonial wording" android:inputType="textMultiLine" android:maxLength="1500" android:saveEnabled="false" />
+                <EditText android:id="@+id/testimonialName" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:hint="Approved public display name" android:inputType="textCapWords" android:maxLength="80" android:saveEnabled="false" />
+                <EditText android:id="@+id/testimonialReference" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:hint="Private permission record reference" android:inputType="textNoSuggestions" android:maxLength="80" android:saveEnabled="false" />
+                <EditText android:id="@+id/testimonialGranted" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:hint="Permission granted on (YYYY-MM-DD)" android:inputType="date" android:maxLength="10" android:saveEnabled="false" />
+                <EditText android:id="@+id/testimonialUntil" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:hint="Publish through (YYYY-MM-DD)" android:inputType="date" android:maxLength="10" android:saveEnabled="false" />
+                <CheckBox android:id="@+id/testimonialDirect" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="The customer supplied this testimonial directly to Nakorn Thai" android:saveEnabled="false" />
+                <CheckBox android:id="@+id/testimonialPermission" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="The customer approved this wording and public name for website publication" android:saveEnabled="false" />
+                <com.google.android.material.button.MaterialButton android:id="@+id/testimonialCreate"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Save testimonial" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

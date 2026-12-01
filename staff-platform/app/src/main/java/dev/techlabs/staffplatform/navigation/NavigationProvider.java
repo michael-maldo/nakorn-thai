@@ -61,6 +61,7 @@ public class NavigationProvider {
                                         0
                                 ),
                                 new NavigationItem("settings.googleReviews", "Google Reviews", 0),
+                                new NavigationItem("settings.testimonials", "Testimonials", 0),
                                 new NavigationItem(
                                         "settings.restaurantMenu",
                                         "Restaurant Menu",

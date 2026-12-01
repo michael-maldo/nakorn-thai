@@ -24,7 +24,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/menu/homepage", "/api/menu/combos", "/api/menu/collections", "/api/menu/collections/*/items",
                                 "/media/menu/*", "/actuator/health", "/actuator/prometheus").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/order-tracking", "/api/integrations/google/callback",
-                                "/api/public/google-reviews").permitAll()
+                                "/api/public/google-reviews", "/api/public/testimonials").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/staff/orders/*/tracking/revoke").hasAnyRole("ADMIN", "FOH")
                         .requestMatchers(HttpMethod.GET, "/api/orders/options", "/api/orders/csrf", "/api/orders/*").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/orders", "/api/orders/quote").permitAll()

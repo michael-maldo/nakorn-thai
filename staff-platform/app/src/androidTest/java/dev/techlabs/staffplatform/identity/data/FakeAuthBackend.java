@@ -31,10 +31,13 @@ public final class FakeAuthBackend implements AuthBackend {
   public volatile boolean fixtureOpen, timekeepingFail;
   public final dev.techlabs.staffplatform.auth.FakeGoogleReviewsApi google =
       new dev.techlabs.staffplatform.auth.FakeGoogleReviewsApi();
+  public final dev.techlabs.staffplatform.auth.FakeTestimonialsApi testimonials =
+      new dev.techlabs.staffplatform.auth.FakeTestimonialsApi();
   @Override public com.google.gson.JsonObject protectedJson(String path,String csrf,String bearer,
       com.google.gson.JsonObject body,java.util.function.BooleanSupplier allowed)throws IOException {
     if (!allowed.getAsBoolean()) throw new ApiFailure(401,"Session changed.");
     if (google.handles(path)) return google.readOrPut(path, body);
+    if (testimonials.handles(path)) return testimonials.request(path, body);
     if (path.contains("/audit?"))
       return com.google.gson.JsonParser.parseString("{\"entries\":[],\"totalElements\":0}").getAsJsonObject();
     if (path.startsWith("api/staff/timekeeping/entries?staffUserId="))
@@ -71,6 +74,7 @@ public final class FakeAuthBackend implements AuthBackend {
   @Override public com.google.gson.JsonObject protectedPost(String path,String csrf,String bearer,
       com.google.gson.JsonObject body,java.util.function.BooleanSupplier allowed)throws IOException {
     if (allowed.getAsBoolean() && google.handles(path)) return google.post(path, body);
+    if (allowed.getAsBoolean() && testimonials.handles(path)) return testimonials.request(path, body);
     if (!allowed.getAsBoolean() || !path.startsWith("api/staff/timekeeping/"))throw new IOException("Unexpected fixture write.");
     timekeepingWrites.incrementAndGet();
     if(path.endsWith("clock-in"))fixtureOpen=true;

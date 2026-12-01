@@ -311,6 +311,11 @@ public class MainActivity extends AppCompatActivity {
                     destination = new dev.techlabs.staffplatform.features.restaurantmenu.RestaurantMenuFragment();
                     break;
 
+                case "settings.testimonials":
+                    if (currentFragment instanceof dev.techlabs.staffplatform.features.testimonials.TestimonialFragment) return;
+                    destination = new dev.techlabs.staffplatform.features.testimonials.TestimonialFragment();
+                    break;
+
                 case "settings.googleReviews":
                     if (currentFragment instanceof dev.techlabs.staffplatform.features.googlereviews.GoogleReviewsFragment) return;
                     destination = new dev.techlabs.staffplatform.features.googlereviews.GoogleReviewsFragment();
