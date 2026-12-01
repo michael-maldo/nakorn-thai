@@ -2,6 +2,7 @@ package dev.techlabs.staffplatform;
 
 import android.content.res.Configuration;
 import android.os.SystemClock;
+import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -97,7 +98,7 @@ public class GoogleReviewsUiTest {
 
     @Test public void websiteTabSurvivesRecreationWithPublicationUnavailable() {
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
-            open(scenario);
+            openWorkspace(scenario);
             onView(withText("Website Display")).perform(click());
             await(() -> instrumentationHasText(app.getString(R.string.gr_public_pending)));
             scenario.recreate();
@@ -111,8 +112,7 @@ public class GoogleReviewsUiTest {
             open(scenario);
             onView(allOf(isAssignableFrom(com.google.android.material.textfield.TextInputEditText.class),
                     isDescendantOfA(withId(R.id.gr_root)))).perform(replaceText("missing"));
-            await(() -> app.backend.google.lastQuery.contains("query=missing")
-                    && instrumentationHasText("No reviews match the current filters."));
+            await(() -> instrumentationHasText(app.getString(R.string.gr_no_matches_page)));
             onView(withText("Filters and sort")).perform(click());
             onView(withText("Clear Filters")).perform(click());
             await(() -> instrumentationHasText("Test reviewer"));
@@ -120,22 +120,62 @@ public class GoogleReviewsUiTest {
             onView(withContentDescription("Star rating")).perform(click());
             onView(withText("2 stars")).inRoot(isPlatformPopup()).perform(click());
             onView(withText("Apply")).perform(click());
-            await(() -> app.backend.google.lastQuery.contains("stars=2")
-                    && instrumentationHasText("No reviews match the current filters."));
+            await(() -> instrumentationHasText(app.getString(R.string.gr_no_matches_page)));
+            assertEquals(1, app.backend.google.pageRequests);
         }
     }
 
-    @Test public void syncControlRemainsDisabledUntilSyncFinishes() {
+    @Test public void loadControlShowsProgressUntilPageArrives() {
+        app.backend.google.release = new java.util.concurrent.CountDownLatch(1);
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            openWorkspace(scenario);
+            onView(withId(R.id.gr_sync)).perform(click());
+            await(() -> app.backend.google.pageRequests == 1);
+            onView(withId(R.id.gr_sync)).check(matches(not(isEnabled())));
+            onView(withText(R.string.gr_loading_page)).check(matches(withEffectiveVisibility(Visibility.VISIBLE)));
+            app.backend.google.release.countDown();
+            await(() -> instrumentationHasText("Test reviewer"));
+            onView(withId(R.id.gr_sync)).check(matches(isEnabled()));
+        } finally {
+            app.backend.google.release.countDown();
+        }
+    }
+
+    @Test public void nextPageReplacesContentAndResumeDoesNotFetch() {
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
             open(scenario);
+            onView(withText(R.string.gr_next_page)).perform(scrollTo(), click());
+            await(() -> instrumentationHasText("Second reviewer"));
+            onView(withText("Test reviewer")).check(doesNotExist());
+            onView(withText(R.string.gr_next_page)).check(doesNotExist());
+            scenario.moveToState(Lifecycle.State.CREATED);
+            scenario.moveToState(Lifecycle.State.RESUMED);
+            onView(withText("Second reviewer")).check(doesNotExist());
+            assertEquals(2, app.backend.google.pageRequests);
+        }
+    }
+
+    @Test public void expiryClearsPageRatingAndNeverFetchesInBackground() {
+        app.backend.google.displayForMs = 1200;
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            open(scenario);
+            await(() -> instrumentationHasText(app.getString(R.string.gr_page_expired)));
+            onView(withText("4.6")).check(doesNotExist());
+            onView(withText("Test reviewer")).check(doesNotExist());
+            assertEquals(1, app.backend.google.pageRequests);
+        }
+    }
+
+    @Test public void distinguishesEmptyPagesFromProviderErrors() {
+        app.backend.google.empty = true;
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            openWorkspace(scenario);
             onView(withId(R.id.gr_sync)).perform(click());
-            await(() -> app.backend.google.syncRequests == 1);
-            onView(withId(R.id.gr_sync)).check(matches(not(isEnabled())));
-            app.backend.google.state = "CONNECTED";
-            await(() -> {
-                try { onView(withId(R.id.gr_sync)).check(matches(isEnabled())); return true; }
-                catch (AssertionError disabled) { return false; }
-            });
+            await(() -> instrumentationHasText(app.getString(R.string.gr_no_reviews_page)));
+            app.backend.google.failPage = true;
+            onView(withId(R.id.gr_sync)).perform(click());
+            await(() -> instrumentationHasText("Could not load that page. Wait briefly, then load reviews again."));
+            onView(withText(R.string.gr_no_reviews_page)).check(doesNotExist());
         }
     }
 
@@ -162,14 +202,20 @@ public class GoogleReviewsUiTest {
     }
 
     private void open(ActivityScenario<MainActivity> scenario) {
+        openWorkspace(scenario);
+        onView(withId(R.id.gr_sync)).perform(click());
+        await(() -> instrumentationHasText("Test reviewer"));
+    }
+
+    private void openWorkspace(ActivityScenario<MainActivity> scenario) {
         openNavigation();
         scenario.onActivity(activity -> {
             MainViewModel shell = new ViewModelProvider(activity).get(MainViewModel.class);
             if (activity.getResources().getConfiguration().screenWidthDp < 600
                     && Boolean.TRUE.equals(shell.getSidebarExpanded().getValue())) shell.toggleSidebar();
         });
-        await(() -> app.backend.google.lastQuery.contains("sort=newest"));
-        await(() -> instrumentationHasText("Test reviewer"));
+        await(() -> instrumentationHasText(app.getString(R.string.gr_snapshot_unavailable)));
+        assertEquals(0, app.backend.google.pageRequests);
     }
 
     private void openNavigation() {

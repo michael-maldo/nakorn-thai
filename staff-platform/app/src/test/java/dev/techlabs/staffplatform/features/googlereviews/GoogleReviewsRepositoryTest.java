@@ -3,20 +3,19 @@ package dev.techlabs.staffplatform.features.googlereviews;
 import dev.techlabs.staffplatform.navigation.NavigationItem;
 import dev.techlabs.staffplatform.navigation.NavigationProvider;
 import dev.techlabs.staffplatform.navigation.NavigationTree;
-import okhttp3.HttpUrl;
 import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class GoogleReviewsRepositoryTest {
-    @Test public void encodesSearchSeparatelyFromFiltersAndPage() {
-        String search = "Pad Thai & stars=1/ข้าว";
-        HttpUrl url = HttpUrl.get("https://staff.example/"
-                + GoogleReviewsRepository.reviewPath(search, 1, 4, 2, 3));
-        assertEquals(search, url.queryParameter("query"));
-        assertEquals("featured", url.queryParameter("publication"));
-        assertEquals("4", url.queryParameter("stars"));
-        assertEquals("highest", url.queryParameter("sort"));
-        assertEquals("3", url.queryParameter("page"));
+    @Test public void postsOnlyProviderOrderAndOpaqueCursor() {
+        var initial = GoogleReviewsRepository.pageRequest(0, null);
+        assertEquals("RECENT", initial.get("order").getAsString());
+        assertFalse(initial.has("cursor"));
+        var next = GoogleReviewsRepository.pageRequest(1, "opaque+/=:");
+        assertEquals("HIGHEST", next.get("order").getAsString());
+        assertEquals("opaque+/=:", next.get("cursor").getAsString());
+        assertEquals(2, next.size());
+        assertEquals("LOWEST", GoogleReviewsRepository.pageRequest(2, null).get("order").getAsString());
     }
 
     @Test public void googleReviewsIsASiblingOfExistingRestaurantDestinations() {

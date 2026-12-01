@@ -3,6 +3,7 @@ package dev.techlabs.staffplatform.features.googlereviews;
 import android.app.Application;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import androidx.lifecycle.AndroidViewModel;
 import androidx.lifecycle.MutableLiveData;
 import com.google.gson.JsonElement;
@@ -10,6 +11,7 @@ import com.google.gson.JsonObject;
 import dev.techlabs.staffplatform.StaffPlatformApplication;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.function.Consumer;
 import static dev.techlabs.staffplatform.features.googlereviews.GoogleReviewsRepository.*;
@@ -22,15 +24,20 @@ public final class GoogleReviewsViewModel extends AndroidViewModel {
     private String key;
     private int queryGeneration;
     final MutableLiveData<Integer> changes = new MutableLiveData<>(0);
-    JsonObject status, settings, selected;
+    JsonObject status, settings, selected, reviewSummary;
     GoogleReviewsDiagnostics diagnostics = GoogleReviewsDiagnostics.CHECKING;
     boolean checkingStatus;
     final List<JsonObject> reviews = new ArrayList<>();
     List<JsonObject> locations;
     String query = "", error, notice, authorizationUrl;
     int tab = -1, stars, sort, page;
-    boolean loadingReviews, hasMore, busy, active;
-    private final Runnable search = () -> loadReviews(0);
+    boolean loadingReviews, pageExpired, busy, active;
+    String nextCursor;
+    private final Runnable expirePage = () -> {
+        clearReviews();
+        pageExpired = true;
+        changed();
+    };
     private final Runnable poll = this::reloadStatus;
 
     public GoogleReviewsViewModel(Application app) {
@@ -44,11 +51,10 @@ public final class GoogleReviewsViewModel extends AndroidViewModel {
         String current = repository.sessionKey();
         if (Objects.equals(current, key)) return;
         key = current;
-        queryGeneration++;
-        status = settings = selected = null;
+        clearReviews();
+        status = settings = null;
         diagnostics = GoogleReviewsDiagnostics.CHECKING;
         checkingStatus = false;
-        reviews.clear();
         locations = null;
         error = notice = authorizationUrl = null;
         busy = loadingReviews = false;
@@ -68,9 +74,9 @@ public final class GoogleReviewsViewModel extends AndroidViewModel {
     void pause() {
         active = false;
         main.removeCallbacks(poll);
-        main.removeCallbacks(search);
         clearReviews();
         locations = null;
+        changed();
     }
 
     private void reloadStatus() {
@@ -106,30 +112,30 @@ public final class GoogleReviewsViewModel extends AndroidViewModel {
             changed();
             return;
         }
-        String oldState = connection();
+        String previousGeneration = text(status, "generation");
         String previousLocation = text(status, "location");
         status = result;
         String location = text(result, "location");
         if (tab < 0 || !previousLocation.isEmpty() && location.isEmpty()) tab = location.isEmpty() ? 1 : 0;
         else if (previousLocation.isEmpty() && !location.isEmpty() && tab == 1 && connectable()) tab = 0;
-        if (!previousLocation.equals(location)) page = 0;
-        if (!previousLocation.equals(location) || !connectable() || !active
-                || connection().equals("EXPIRED") || connection().equals("DISCONNECTED")
-                || result.has("snapshotAvailable") && !flag(result, "snapshotAvailable")) clearReviews();
-        if (oldState.equals("SYNCING") && !connection().equals("SYNCING")) selected = null;
-        if (tab == 0 && !loadingReviews && !connection().equals("SYNCING")) loadReviews(page);
+        if (!previousLocation.equals(location) || !previousGeneration.equals(text(result, "generation"))
+                || !connectable() || !active || connection().equals("EXPIRED") || connection().equals("DISCONNECTED"))
+            clearReviews();
         if (tab == 2 && !busy && settings == null) loadWebsite();
         if (active && tab == 1 && connection().equals("LOCATION_REQUIRED") && locations == null && !busy) loadLocations();
         main.removeCallbacks(poll);
-        if (active) main.postDelayed(poll, connection().equals("SYNCING") ? 1500 : 60_000);
+        if (active) main.postDelayed(poll, 60_000);
         changed();
     }
 
     private void clearReviews() {
         queryGeneration++;
-        loadingReviews = hasMore = false;
+        main.removeCallbacks(expirePage);
+        loadingReviews = pageExpired = false;
         reviews.clear();
-        selected = null;
+        selected = reviewSummary = null;
+        nextCursor = null;
+        page = 0;
     }
 
     String connection() { return text(status, "state"); }
@@ -138,8 +144,8 @@ public final class GoogleReviewsViewModel extends AndroidViewModel {
 
     void setTab(int index) {
         if (tab == index) return;
+        clearReviews();
         tab = index;
-        if (index == 0 && !loadingReviews) loadReviews(0);
         if (index == 2 && settings == null) loadWebsite();
         changed();
     }
@@ -147,46 +153,75 @@ public final class GoogleReviewsViewModel extends AndroidViewModel {
     void setSearch(String value) {
         if (query.equals(value)) return;
         query = value;
-        queryGeneration++;
-        loadingReviews = false;
-        main.removeCallbacks(search);
-        main.postDelayed(search, 300);
+        selected = null;
+        changed();
+    }
+
+    List<JsonObject> visibleReviews() {
+        String term = query.strip().toLowerCase(Locale.ROOT);
+        List<JsonObject> matches = new ArrayList<>();
+        for (JsonObject review : reviews) {
+            if ((stars == 0 || number(review, "stars") == stars)
+                    && (term.isEmpty() || text(review, "reviewer").toLowerCase(Locale.ROOT).contains(term)
+                        || text(review, "comment").toLowerCase(Locale.ROOT).contains(term)))
+                matches.add(review);
+        }
+        return matches;
     }
 
     void filters(int stars, int sort) {
         this.stars = stars;
+        selected = null;
+        if (this.sort != sort) clearReviews();
         this.sort = sort;
-        main.removeCallbacks(search);
-        loadReviews(0);
+        changed();
     }
 
-    void loadReviews(int requestedPage) {
-        if (!active || !allowed() || tab != 0 || !connectable()) return;
-        int generation = ++queryGeneration;
+    boolean canLoadReviews() {
+        return active && allowed() && tab == 0 && connectable() && !loadingReviews && !busy
+                && !text(status, "location").isEmpty() && !connection().equals("EXPIRED");
+    }
+
+    void loadReviews(boolean next) {
+        if (!canLoadReviews() || next && nextCursor == null) return;
+        String cursor = next ? nextCursor : null;
+        int requestedPage = next ? page + 1 : 1;
+        clearReviews();
+        int generation = queryGeneration;
         loadingReviews = true;
+        error = null;
         changed();
-        call(GET, reviewPath(query, 0, stars, sort, requestedPage), null, result -> {
+        long requestedAt = SystemClock.elapsedRealtime();
+        call(POST, REVIEWS + "/page", pageRequest(sort, cursor), result -> {
             if (generation != queryGeneration) return;
             loadingReviews = false;
-            reviews.clear();
-            JsonObject previousSelection = selected;
-            selected = null;
-            if (requestedPage > 0 && result.getAsJsonArray("reviews").isEmpty()) {
-                loadReviews(0);
+            if (!text(status, "generation").equals(text(result, "generation"))) {
+                pageExpired = true;
+                reloadStatus();
+                changed();
                 return;
             }
-            for (JsonElement item : result.getAsJsonArray("reviews")) {
-                JsonObject review = item.getAsJsonObject();
-                reviews.add(review);
-                if (previousSelection != null && text(previousSelection, "id").equals(text(review, "id"))) selected = review;
+            // Deduct the round trip so transport delay never extends the server's display window.
+            long displayForMs = number(result, "displayForMs") - (SystemClock.elapsedRealtime() - requestedAt);
+            if (displayForMs <= 0) {
+                pageExpired = true;
+                changed();
+                return;
             }
+            for (JsonElement item : result.getAsJsonArray("reviews")) reviews.add(item.getAsJsonObject());
+            reviewSummary = new JsonObject();
+            reviewSummary.add("rating", result.get("rating"));
+            reviewSummary.add("totalReviews", result.get("totalReviews"));
+            nextCursor = text(result, "nextCursor");
+            if (nextCursor.isEmpty()) nextCursor = null;
             page = requestedPage;
-                hasMore = flag(result, "hasMore");
+            main.postDelayed(expirePage, displayForMs);
             changed();
         }, () -> {
             if (generation != queryGeneration) return;
             clearReviews();
-            error = "Could not load reviews. Try refreshing.";
+            error = "Could not load that page. Wait briefly, then load reviews again.";
+            reloadStatus();
             changed();
         });
     }
@@ -213,12 +248,8 @@ public final class GoogleReviewsViewModel extends AndroidViewModel {
                 "Could not complete Google authorization. Try again.");
     }
 
-    void sync() {
-        action(POST, REVIEWS + "/sync", new JsonObject(), this::acceptStatus,
-                "Could not start review synchronization. Try again.");
-    }
-
     void disconnect() {
+        clearReviews();
         action(POST, GOOGLE + "/disconnect", new JsonObject(), result -> {
             if (!flag(result, "revokedAtGoogle")) notice = "Disconnected here. Remove access in your Google Account to complete revocation.";
             locations = null;

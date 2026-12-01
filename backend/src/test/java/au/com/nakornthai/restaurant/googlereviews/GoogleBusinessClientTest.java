@@ -78,46 +78,54 @@ class GoogleBusinessClientTest {
         server.verify();
     }
 
-    @Test void retriesThenUsesAllReviewPagesAndDeduplicatesByMostRecentEdit() {
-        server.expect(requestTo(REVIEWS + "?pageSize=50")).andRespond(withServerError());
-        server.expect(requestTo(REVIEWS + "?pageSize=50")).andExpect(header("Authorization", "Bearer access"))
+    private static final String FIRST = REVIEWS + "?pageSize=25&orderBy=updateTime%20desc";
+    private static final GoogleBusinessClient.ReviewOrder RECENT = GoogleBusinessClient.ReviewOrder.RECENT;
+    private static final String LOCATION = "accounts/11/locations/22";
+
+    @Test void loadsOnePageAndFollowsTokenOnlyWhenAsked() {
+        server.expect(requestTo(FIRST)).andRespond(withServerError());
+        server.expect(requestTo(FIRST)).andExpect(header("Authorization", "Bearer access"))
                 .andRespond(withSuccess("""
-                    {"totalReviewCount":2,"averageRating":4,"nextPageToken":"a+b",
+                    {"totalReviewCount":482,"averageRating":4.599999904632568,"nextPageToken":"a+b",
                     "reviews":[{"reviewId":"one","starRating":"FIVE","createTime":"2026-01-01T00:00:00Z","comment":"Original"}]}
                     """, MediaType.APPLICATION_JSON));
-        server.expect(requestTo(REVIEWS + "?pageSize=50&pageToken=a%2Bb")).andRespond(withSuccess("""
-                {"reviews":[{"reviewId":"one","starRating":"FIVE","createTime":"2026-01-01T00:00:00Z",
-                  "updateTime":"2026-02-01T00:00:00Z","comment":"Edited"},
-                  {"reviewId":"two","starRating":"THREE","createTime":"2026-01-02T00:00:00Z"}]}
+        server.expect(requestTo(FIRST + "&pageToken=a%2Bb")).andRespond(withSuccess("""
+                {"reviews":[{"reviewId":"two","starRating":"THREE","createTime":"2026-01-02T00:00:00Z","comment":"Second"}]}
                 """, MediaType.APPLICATION_JSON));
-        var result = google.reviews("access", "accounts/11/locations/22");
-        assertEquals(2, result.total());
-        assertEquals(4.0, result.rating());
-        assertEquals(2, result.reviews().size());
-        assertEquals("Edited", result.reviews().getFirst().comment());
+        var first = google.reviews("access", LOCATION, RECENT, "");
+        assertEquals(482, first.total());
+        assertEquals(4.599999904632568, first.rating());
+        assertEquals("Original", first.reviews().getFirst().comment());
+        assertEquals("a+b", first.nextToken());
+        var next = google.reviews("access", LOCATION, RECENT, first.nextToken());
+        assertEquals("Second", next.reviews().getFirst().comment());
+        assertEquals("", next.nextToken());
         server.verify();
     }
 
-    @Test void honorsTheMostRestrictiveCacheDirectiveAcrossPages() {
-        server.expect(requestTo(REVIEWS + "?pageSize=50"))
-                .andRespond(withSuccess("{\"totalReviewCount\":0,\"nextPageToken\":\"next\"}", MediaType.APPLICATION_JSON)
-                        .header("Cache-Control", "private, max-age=1800"));
-        server.expect(requestTo(REVIEWS + "?pageSize=50&pageToken=next"))
+    @Test void detectsNonReusableResponsesAndLimitsFreshnessByAge() {
+        server.expect(requestTo(FIRST))
                 .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON).header("Cache-Control", "no-store"));
-        assertFalse(google.reviews("access", "accounts/11/locations/22").reusableUntil().isAfter(java.time.Instant.now()));
+        var page = google.reviews("access", LOCATION, RECENT, "");
+        assertTrue(page.viewOnly());
+        assertFalse(page.reusableUntil().isAfter(java.time.Instant.now()));
         var headers = new HttpHeaders();
         headers.add("Cache-Control", "private, max-age=120");
         headers.add("Age", "20");
         var now = java.time.Instant.parse("2026-01-01T00:00:00Z");
         assertEquals(now.plusSeconds(100), GoogleBusinessClient.cacheDeadline(headers, now));
+        headers.setDate(now.minusSeconds(50));
+        assertEquals(now.plusSeconds(70), GoogleBusinessClient.cacheDeadline(headers, now));
+        headers.set("Cache-Control", "no-cache");
+        assertEquals(now, GoogleBusinessClient.cacheDeadline(headers, now));
         server.verify();
     }
 
     @Test void respectsQuotaCooldownAcrossRequests() {
-        server.expect(requestTo(REVIEWS + "?pageSize=50")).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS)
+        server.expect(requestTo(FIRST)).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS)
                 .header("Retry-After", "120"));
-        assertThrows(GoogleBusinessClient.Failure.class, () -> google.reviews("access", "accounts/11/locations/22"));
-        assertThrows(GoogleBusinessClient.Failure.class, () -> google.reviews("access", "accounts/11/locations/22"));
+        assertThrows(GoogleBusinessClient.Failure.class, () -> google.reviews("access", LOCATION, RECENT, ""));
+        assertThrows(GoogleBusinessClient.Failure.class, () -> google.reviews("access", LOCATION, RECENT, ""));
         var now = java.time.Instant.parse("2026-01-01T00:00:00Z");
         assertEquals(now.plusSeconds(120), GoogleBusinessClient.retryDeadline("120", now));
         assertEquals(now.plusSeconds(300), GoogleBusinessClient.retryDeadline("Thu, 1 Jan 2026 00:05:00 GMT", now));
@@ -125,13 +133,20 @@ class GoogleBusinessClientTest {
         server.verify();
     }
 
-    @Test void doesNotReturnPartialSnapshotWhenLaterPageFails() {
-        server.expect(requestTo(REVIEWS + "?pageSize=50"))
-                .andRespond(withSuccess("{\"totalReviewCount\":1,\"nextPageToken\":\"next\"}", MediaType.APPLICATION_JSON));
-        server.expect(requestTo(REVIEWS + "?pageSize=50&pageToken=next")).andRespond(withStatus(HttpStatus.FORBIDDEN));
-        var error = assertThrows(GoogleBusinessClient.Failure.class,
-                () -> google.reviews("access", "accounts/11/locations/22"));
-        assertFalse(error.expired);
+    @Test void rejectsOversizedResponseAndOverfullPage() {
+        server.expect(requestTo(FIRST)).andRespond(withSuccess(" ".repeat(1024 * 1024 + 1), MediaType.APPLICATION_JSON));
+        server.expect(requestTo(FIRST)).andRespond(withSuccess("{\"reviews\":["
+                + String.join(",", java.util.Collections.nCopies(26, "{}")) + "]}", MediaType.APPLICATION_JSON));
+        assertThrows(GoogleBusinessClient.Failure.class, () -> google.reviews("access", LOCATION, RECENT, ""));
+        assertThrows(GoogleBusinessClient.Failure.class, () -> google.reviews("access", LOCATION, RECENT, ""));
+        server.verify();
+    }
+
+    @Test void laterPageFailureDoesNotCauseAdditionalRequests() {
+        server.expect(requestTo(FIRST + "&pageToken=next")).andRespond(withStatus(HttpStatus.FORBIDDEN));
+        var problem = assertThrows(GoogleBusinessClient.Failure.class,
+                () -> google.reviews("access", LOCATION, RECENT, "next"));
+        assertFalse(problem.expired);
         server.verify();
     }
 

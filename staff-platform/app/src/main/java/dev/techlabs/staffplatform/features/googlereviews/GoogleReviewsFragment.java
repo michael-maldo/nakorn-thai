@@ -42,7 +42,7 @@ import static dev.techlabs.staffplatform.features.googlereviews.GoogleReviewsVie
 
 public final class GoogleReviewsFragment extends Fragment {
     private static final String[] RATINGS = {"All ratings", "1 star", "2 stars", "3 stars", "4 stars", "5 stars"};
-    private static final String[] SORT = {"Newest first", "Oldest first", "Highest rating", "Lowest rating"};
+    private static final String[] SORT = {"Recently updated", "Highest rating", "Lowest rating"};
     private FragmentGoogleReviewsBinding binding;
     private GoogleReviewsViewModel model;
     private final TextView[] stats = new TextView[2];
@@ -91,7 +91,7 @@ public final class GoogleReviewsFragment extends Fragment {
             @Override public void onTabReselected(TabLayout.Tab tab) {}
         });
         binding.grManageConnection.setOnClickListener(v -> model.setTab(1));
-        binding.grSync.setOnClickListener(v -> model.sync());
+        binding.grSync.setOnClickListener(v -> model.loadReviews(false));
         view.addOnLayoutChangeListener((v, l, t, r, b, oldL, oldT, oldR, oldB) -> {
             int width = r - l;
             if (width == availableWidth) return;
@@ -180,10 +180,10 @@ public final class GoogleReviewsFragment extends Fragment {
         String heading = name.isEmpty() ? "Google Business Profile" : name;
         binding.grStatus.setText(heading + (address.isEmpty() ? "" : "\n" + address) + "\n" + label + " · "
                 + (sync.isEmpty() ? getString(R.string.gr_never_synced) : getString(R.string.gr_last_synced, date(sync, true))));
-        binding.grSync.setEnabled(model.connectable() && !model.busy && !text(model.status, "location").isEmpty()
-                && !state.equals("SYNCING") && !state.equals("EXPIRED"));
+        binding.grSync.setVisibility(model.tab == 0 ? View.VISIBLE : View.GONE);
+        binding.grSync.setEnabled(model.canLoadReviews());
         stats[0].setText(value("totalReviews"));
-        stats[1].setText(GoogleReviewRating.format(text(model.status, "rating"),
+        stats[1].setText(GoogleReviewRating.format(text(model.reviewSummary, "rating"),
                 getResources().getConfiguration().getLocales().get(0), getString(R.string.gr_rating_unavailable)));
         String message = model.error != null ? model.error : model.notice;
         if (message == null && model.tab != 1 && !model.connectable()) {
@@ -241,7 +241,7 @@ public final class GoogleReviewsFragment extends Fragment {
     }
 
     private String value(String key) {
-        String value = text(model.status, key);
+        String value = text(model.reviewSummary, key);
         return value.isEmpty() ? "—" : value;
     }
 
@@ -309,34 +309,26 @@ public final class GoogleReviewsFragment extends Fragment {
 
     private void renderReviews() {
         if (!search.getText().toString().equals(model.query)) search.setText(model.query);
-        int scroll = model.page == previousPage && model.reviews.size() >= previousReviewCount ? listScroll.getScrollY() : 0;
+        var visible = model.visibleReviews();
+        int scroll = model.page == previousPage && visible.size() >= previousReviewCount ? listScroll.getScrollY() : 0;
         previousPage = model.page;
-        previousReviewCount = model.reviews.size();
+        previousReviewCount = visible.size();
         list.removeAllViews();
         if (model.stars != 0 || model.sort != 0)
             list.addView(body(RATINGS[model.stars] + " · " + SORT[model.sort]));
-        if (model.reviews.isEmpty()) {
-            if (model.loadingReviews) list.addView(body("Loading reviews…"));
-            else if (text(model.status, "location").isEmpty())
-                list.addView(button("Connect Google Business Profile", () -> model.setTab(1)));
-            else if (model.status.has("snapshotAvailable") && !flag(model.status, "snapshotAvailable"))
-                list.addView(body(getString(R.string.gr_snapshot_unavailable)));
-            else list.addView(body("No reviews match the current filters."));
-        }
-        for (JsonObject review : model.reviews) list.addView(reviewCard(review));
-        if (model.page > 0 || model.hasMore) {
-            LinearLayout pagination = new LinearLayout(requireContext());
-            if (model.page > 0) {
-                MaterialButton previous = button("Previous page", () -> model.loadReviews(model.page - 1));
-                previous.setEnabled(!model.loadingReviews);
-                pagination.addView(previous, new LinearLayout.LayoutParams(0, -2, 1));
-            }
-            if (model.hasMore) {
-                MaterialButton next = button("Next page", () -> model.loadReviews(model.page + 1));
-                next.setEnabled(!model.loadingReviews);
-                pagination.addView(next, new LinearLayout.LayoutParams(0, -2, 1));
-            }
-            list.addView(pagination);
+        if (model.page > 0) list.addView(body(getString(R.string.gr_review_page, model.page)));
+        if (model.loadingReviews) list.addView(body(getString(R.string.gr_loading_page)));
+        else if (text(model.status, "location").isEmpty())
+            list.addView(button("Manage Google connection", () -> model.setTab(1)));
+        else if (model.pageExpired) list.addView(body(getString(R.string.gr_page_expired)));
+        else if (model.reviewSummary == null) list.addView(body(getString(R.string.gr_snapshot_unavailable)));
+        else if (visible.isEmpty()) list.addView(body(getString(model.reviews.isEmpty()
+                ? R.string.gr_no_reviews_page : R.string.gr_no_matches_page)));
+        for (JsonObject review : visible) list.addView(reviewCard(review));
+        if (model.nextCursor != null) {
+            MaterialButton next = button(getString(R.string.gr_next_page), () -> model.loadReviews(true));
+            next.setEnabled(model.canLoadReviews());
+            list.addView(next);
         }
         ScrollView currentScroll = listScroll;
         currentScroll.post(() -> currentScroll.scrollTo(0, scroll));

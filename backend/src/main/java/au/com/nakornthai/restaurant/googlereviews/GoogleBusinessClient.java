@@ -34,15 +34,20 @@ class GoogleBusinessClient {
     record LocationListing(List<Location> locations, Instant reusableUntil) {}
     record Review(String id, String reviewer, int stars, String comment, Instant created,
                   Instant updated, String reply) {}
-    record Snapshot(List<Review> reviews, Integer total, Double rating, Instant reusableUntil) {
-        Snapshot(List<Review> reviews, Integer total, Double rating) {
-            this(reviews, total, rating, Instant.MAX);
-        }
+    static final int REVIEW_PAGE_SIZE = 25;
+    private static final int MAX_RESPONSE_BYTES = 1024 * 1024;
+    private static final tools.jackson.databind.ObjectMapper JSON = new tools.jackson.databind.json.JsonMapper();
+
+    record ReviewPage(List<Review> reviews, Integer total, Double rating, String nextToken, Instant reusableUntil, boolean viewOnly) {}
+    enum ReviewOrder {
+        RECENT("updateTime desc"), HIGHEST("rating desc"), LOWEST("rating");
+        final String providerValue;
+        ReviewOrder(String providerValue) { this.providerValue = providerValue; }
     }
     record Token(String access, String refresh, long expiresIn) {
         Token(String access, String refresh) { this(access, refresh, 0); }
     }
-    private record ProviderPage(JsonNode body, Instant reusableUntil) {}
+    private record ProviderPage(JsonNode body, Instant reusableUntil, boolean viewOnly) {}
 
     static final class Failure extends RuntimeException {
         final boolean expired;
@@ -176,43 +181,48 @@ class GoogleBusinessClient {
         return new LocationListing(List.copyOf(result.values()), reusableUntil);
     }
 
-    Snapshot reviews(String access, String location) {
+    ReviewPage reviews(String access, String location, ReviewOrder order, String token) {
         if (!location.matches("accounts/[0-9]+/locations/[0-9]+"))
             throw new IllegalArgumentException("Invalid location resource");
-        var pages = pages(REVIEWS + location + "/reviews", access, Map.of("pageSize", "50"), Instant.now().plusSeconds(120));
-        var reviews = new LinkedHashMap<String, Review>();
-        for (var page : pages) {
-            for (var item : page.body().path("reviews")) {
-                String id = item.path("reviewId").asString("");
-                int rating = switch (item.path("starRating").asString("")) {
-                    case "ONE" -> 1;
-                    case "TWO" -> 2;
-                    case "THREE" -> 3;
-                    case "FOUR" -> 4;
-                    case "FIVE" -> 5;
-                    default -> 0;
-                };
-                if (id.isBlank() || rating == 0 || !item.hasNonNull("createTime")) continue;
-                var reviewer = item.path("reviewer");
-                String name = reviewer.path("isAnonymous").asBoolean(false) ? "Anonymous"
-                        : reviewer.path("displayName").asString("Anonymous");
-                Instant created = Instant.parse(item.path("createTime").asString());
-                Instant updated = item.hasNonNull("updateTime") ? Instant.parse(item.path("updateTime").asString()) : created;
-                var review = new Review(id, name, rating, item.path("comment").asString(""), created,
-                        updated, item.path("reviewReply").path("comment").asString(""));
-                reviews.merge(id, review, (a, b) -> a.updated().isAfter(b.updated()) ? a : b);
-            }
+        var params = new LinkedHashMap<String, String>();
+        params.put("pageSize", Integer.toString(REVIEW_PAGE_SIZE));
+        params.put("orderBy", order.providerValue);
+        if (!token.isEmpty()) params.put("pageToken", token);
+        var page = get(uri(REVIEWS + location + "/reviews", params), access, Instant.now().plusSeconds(45));
+        var first = page.body();
+        var items = first.path("reviews");
+        if ((!items.isMissingNode() && !items.isArray()) || items.size() > REVIEW_PAGE_SIZE)
+            throw new Failure("Google returned an invalid review page.", false);
+        var reviews = new ArrayList<Review>();
+        for (var item : items) {
+            String id = item.path("reviewId").asString("");
+            int rating = switch (item.path("starRating").asString("")) {
+                case "ONE" -> 1;
+                case "TWO" -> 2;
+                case "THREE" -> 3;
+                case "FOUR" -> 4;
+                case "FIVE" -> 5;
+                default -> 0;
+            };
+            if (id.isBlank() || rating == 0 || !item.hasNonNull("createTime")) continue;
+            var reviewer = item.path("reviewer");
+            String name = reviewer.path("isAnonymous").asBoolean(false) ? "Anonymous"
+                    : reviewer.path("displayName").asString("Anonymous");
+            Instant created = Instant.parse(item.path("createTime").asString());
+            Instant updated = item.hasNonNull("updateTime") ? Instant.parse(item.path("updateTime").asString()) : created;
+            var review = new Review(id, name, rating, item.path("comment").asString(""), created,
+                    updated, item.path("reviewReply").path("comment").asString(""));
+            reviews.add(review);
         }
-        var first = pages.getFirst().body();
         JsonNode countNode = first.path("totalReviewCount");
         Integer total = countNode.isIntegralNumber() && countNode.asInt() >= 0 ? countNode.asInt() : null;
         JsonNode ratingNode = first.path("averageRating");
         double rating = ratingNode.isNumber() ? ratingNode.asDouble() : Double.NaN;
-        if (reviews.isEmpty() && total != null && total > 0)
-            throw new Failure("Google returned an incomplete review list.", false);
-        Instant reusableUntil = pages.stream().map(ProviderPage::reusableUntil).min(Instant::compareTo).orElseThrow();
-        return new Snapshot(List.copyOf(reviews.values()), total,
-                Double.isFinite(rating) && rating >= 0 && rating <= 5 ? rating : null, reusableUntil);
+        String next = first.path("nextPageToken").asString("");
+        if (next.length() > 2048 || (!next.isEmpty() && next.equals(token)))
+            throw new Failure("Google returned an invalid review page token.", false);
+        return new ReviewPage(List.copyOf(reviews), total,
+                Double.isFinite(rating) && rating >= 0 && rating <= 5 ? rating : null, next, page.reusableUntil(), page.viewOnly());
     }
 
     private List<ProviderPage> pages(String endpoint, String access, Map<String, String> params, Instant deadline) {
@@ -235,10 +245,25 @@ class GoogleBusinessClient {
             checkReadCooldown();
             if (!deadline.isAfter(Instant.now())) throw new Failure("Google pagination took too long.", false);
             try {
-                var response = api.get().uri(url).headers(h -> h.setBearerAuth(access)).retrieve().toEntity(JsonNode.class);
-                JsonNode body = response.getBody();
-                if (body == null || !body.isObject()) throw new Failure("Google returned an incomplete response.", false);
-                return new ProviderPage(body, cacheDeadline(response.getHeaders(), Instant.now()));
+                return api.get().uri(url).headers(h -> h.setBearerAuth(access)).exchange((request, response) -> {
+                    var status = response.getStatusCode();
+                    if (!status.is2xxSuccessful())
+                        throw new RestClientResponseException("Google rejected the request", status.value(), "",
+                                response.getHeaders(), new byte[0], null);
+                    Instant receivedAt = Instant.now();
+                    byte[] bytes = response.getBody().readNBytes(MAX_RESPONSE_BYTES + 1);
+                    if (bytes.length > MAX_RESPONSE_BYTES)
+                        throw new Failure("Google returned an oversized response.", false);
+                    JsonNode body;
+                    try {
+                        body = JSON.readTree(bytes);
+                    } catch (tools.jackson.core.JacksonException malformed) {
+                        throw new Failure("Google returned an invalid response.", false);
+                    }
+                    if (body == null || !body.isObject()) throw new Failure("Google returned an incomplete response.", false);
+                    Instant reusableUntil = cacheDeadline(response.getHeaders(), receivedAt);
+                    return new ProviderPage(body, reusableUntil, !reusableUntil.isAfter(receivedAt));
+                });
             } catch (RestClientResponseException e) {
                 int status = e.getStatusCode().value();
                 if (status == 401) throw new Failure("Google did not accept the access token.", false, true);
@@ -279,6 +304,8 @@ class GoogleBusinessClient {
                     long maximum = Long.parseLong(parts[1].strip().replace("\"", ""));
                     String ageHeader = headers.getFirst(HttpHeaders.AGE);
                     long age = ageHeader == null ? 0 : Math.max(0, Long.parseLong(ageHeader));
+                    long date = headers.getDate();
+                    if (date >= 0) age = Math.max(age, Duration.between(Instant.ofEpochMilli(date), receivedAt).getSeconds());
                     Instant candidate = receivedAt.plusSeconds(Math.max(0, maximum) - age);
                     if (candidate.isBefore(deadline)) deadline = candidate;
                 } catch (RuntimeException invalidHeader) {
