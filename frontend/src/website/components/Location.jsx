@@ -1,4 +1,5 @@
 import { contactDetails } from '../content/homeContent';
+import { googleReviewListing } from './testimonialFeed';
 
 export default function Location() {
   return (
@@ -28,7 +29,7 @@ export default function Location() {
           />
           <a
             className="map-external-link"
-            href="https://www.google.com/maps/search/?api=1&query=Nakorn%20Thai%20Restaurant%20%26%20Bar&query_place_id=ChIJmevpDuBp1moRh6tSIWiLTZk"
+            href={googleReviewListing}
             target="_blank"
             rel="noreferrer"
           >

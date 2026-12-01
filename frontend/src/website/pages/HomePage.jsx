@@ -3,6 +3,7 @@ import Hero from '../components/Hero';
 import SignatureDishes from '../components/SignatureDishes';
 import Features from '../components/Features';
 import Location from '../components/Location';
+import Testimonials from '../components/Testimonials';
 import Footer from '../components/Footer';
 
 export default function HomePage({ hash }) {
@@ -13,6 +14,7 @@ export default function HomePage({ hash }) {
         <Hero />
         <SignatureDishes />
         <Features />
+        <Testimonials />
         <Location />
       </main>
       <Footer />
