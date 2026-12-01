@@ -107,6 +107,13 @@ public final class ApiOrderRepository implements OrderRepository {
       return Collections.unmodifiableList(orders);
     }));
   }
+  /** Safe read bound to the incarnation that observed the incoming order. */
+  public Order detailForSession(String value,String expectedKey)throws IOException{
+    String orderId=id(value);
+    if(expectedKey==null)throw new IOException("Session changed.");
+    return await(sessions.authorized(expectedKey,(api,bearer)->decode(api.protectedJson("api/staff/orders/"+orderId,
+        "api/staff/orders/csrf",bearer,null,()->expectedKey.equals(sessions.adminSessionKey())))));
+  }
   public Order detail(String value)throws IOException{
     String id=id(value);long owner=identity.generation();String key=identity.key(owner);
     return await(sessions.authorized(key,(api,bearer)->decode(api.protectedJson("api/staff/orders/"+id,

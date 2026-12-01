@@ -23,6 +23,7 @@ public final class OrdersFragment extends Fragment {
   private Boolean compactHeader;
   private dev.techlabs.staffplatform.shared.dashboard.QueueSummaries summaries;
   private String printNotice = "";
+  private String automaticPrintNotice = "";
 
   @Override
   public View onCreateView(LayoutInflater inflater, ViewGroup parent, Bundle saved) {
@@ -101,6 +102,10 @@ public final class OrdersFragment extends Fragment {
             new RetainedDraftsDialog().show(getParentFragmentManager(), "retainedDrafts");
         });
     vm.state.observe(getViewLifecycleOwner(), this::render);
+    vm.automaticPrintingStatus.observe(getViewLifecycleOwner(), value -> {
+      automaticPrintNotice = value == null ? "" : value;
+      if (vm.state.getValue() != null) render(vm.state.getValue());
+    });
     vm.printingStatus.observe(getViewLifecycleOwner(), value -> {
       printNotice = value == null ? "" : value;
       if (vm.state.getValue() != null) render(vm.state.getValue());
@@ -138,9 +143,11 @@ public final class OrdersFragment extends Fragment {
         (state.busy ? "Saving… " : "")
             + (state.error == null ? "" : state.error + " ")
             + (state.notice == null ? "" : state.notice)
+            + (automaticPrintNotice.isEmpty() ? "" : " " + automaticPrintNotice)
             + (printNotice.isEmpty() ? "" : " " + printNotice)
             + (state.blocked ? " Refresh required before another action." : ""));
-    boolean printProblem = printNotice.contains("failed") || printNotice.contains("uncertain")
+    boolean printProblem = automaticPrintNotice.contains("review required") || automaticPrintNotice.contains("paused")
+        || printNotice.contains("failed") || printNotice.contains("uncertain")
         || printNotice.contains("unavailable") || printNotice.contains("No enabled")
         || printNotice.contains("Multiple enabled") || printNotice.contains("not enabled");
     binding.boardMessage.setBackgroundResource(state.error == null && !printProblem
@@ -177,6 +184,7 @@ public final class OrdersFragment extends Fragment {
     adapters.clear();
     binding = null;
     printNotice = "";
+    automaticPrintNotice = "";
     summaries=null;compactHeader=null;
     super.onDestroyView();
   }

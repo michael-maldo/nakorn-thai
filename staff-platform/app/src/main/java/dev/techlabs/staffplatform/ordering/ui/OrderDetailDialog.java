@@ -56,7 +56,7 @@ public final class OrderDetailDialog extends DialogFragment {
               || "READY".equals(order.status)) {
             Button reprint = (Button)getLayoutInflater().inflate(
                 dev.techlabs.staffplatform.R.layout.order_item_action, binding.actions, false);
-            reprint.setText("Reprint kitchen docket");
+            reprint.setText("Reprint FOH docket");
             reprint.setEnabled(!state.busy);
             reprint.setOnClickListener(v -> {
               if (!vm.reprint(order.id))

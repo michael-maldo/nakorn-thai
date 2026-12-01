@@ -87,7 +87,7 @@ public class StageFourOrderUiTest {
       loadOrder();
       app.ordersGraph().monitor.refresh();
       await(() -> "ACCEPTED".equals(app.ordersGraph().monitor.snapshot().find(ID).status));
-      onView(withText("Reprint kitchen docket")).inRoot(isDialog()).perform(scrollTo(), click());
+      onView(withText("Reprint FOH docket")).inRoot(isDialog()).perform(scrollTo(), click());
       await(() -> hasPrintOutcome(viewModel));
       onView(withText("Close")).inRoot(isDialog()).perform(click());
       screenshot("manual-reprint-no-printer");
@@ -102,7 +102,7 @@ public class StageFourOrderUiTest {
     }
   }
 
-  @Test public void rejectedAcceptanceDoesNotPrintAndConfirmedAcceptanceSurvivesMissingPrinter() {
+  @Test public void acceptanceRemainsAPrinterIndependentOrderOperation() {
     order.addProperty("status", "NEW");
     loadOrder();
     app.backend.orderWritesEnabled = true;
@@ -118,18 +118,17 @@ public class StageFourOrderUiTest {
       app.backend.rejectOrderWrites = false;
       await(() -> app.ordersGraph().monitor.snapshot().canWrite());
       confirmAcceptance();
-      await(() -> hasPrintOutcome(viewModel));
       await(() -> "ACCEPTED".equals(app.ordersGraph().monitor.snapshot().find(ID).status));
-      String outcome = viewModel.printingStatus.getValue();
+      assertNull(viewModel.printingStatus.getValue());
       scenario.recreate();
       assertEquals(2, app.backend.orderWrites.get());
-      assertEquals(outcome, viewModel(scenario).printingStatus.getValue());
+      assertNull(viewModel(scenario).printingStatus.getValue());
     }
   }
 
-  @Test public void acceptanceAndExplicitReprintEachSendOneHistoricalDocket() throws Exception {
+  @Test public void receiptSendsThreeCopiesAndExplicitReprintSendsOne() throws Exception {
     order.addProperty("status", "NEW");
-    loadOrder();
+    app.backend.orderFixture = "[]";
     app.backend.orderWritesEnabled = true;
     org.junit.Assume.assumeTrue("Requires the separately packaged acceptance app",
         "dev.techlabs.staffplatform.stage4acceptance".equals(app.getPackageName()));
@@ -158,28 +157,34 @@ public class StageFourOrderUiTest {
         return null;
       });
       try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+        await(() -> app.ordersGraph().monitor.snapshot().canWrite());
+        assertTrue(jobs.isEmpty());
+        loadOrder();
+        app.ordersGraph().monitor.refresh();
         openOrders();
         awaitCard(scenario, "NEW");
+        byte[] first = jobs.poll(8, java.util.concurrent.TimeUnit.SECONDS);
+        assertFoh(first);
+        byte[] kitchen = jobs.poll(8, java.util.concurrent.TimeUnit.SECONDS);
+        assertKitchen(kitchen);
+        assertArrayEquals(kitchen, jobs.poll(8, java.util.concurrent.TimeUnit.SECONDS));
+        assertEquals(0, app.backend.orderWrites.get());
         openDetail("NEW");
-        assertTrue("Viewing the new order must not print", jobs.isEmpty());
-        var vm = viewModel(scenario);
         confirmAcceptance();
-        byte[] accepted = jobs.poll(8, java.util.concurrent.TimeUnit.SECONDS);
-        assertDocket(accepted);
-        await(() -> sent(vm));
         await(() -> "ACCEPTED".equals(app.ordersGraph().monitor.snapshot().find(ID).status));
+        assertNull("Acceptance must not dispatch another copy",
+            jobs.poll(300, java.util.concurrent.TimeUnit.MILLISECONDS));
         scenario.recreate();
         app.ordersGraph().monitor.refresh();
         await(() -> app.ordersGraph().monitor.snapshot().canWrite());
         assertEquals(1, app.backend.orderWrites.get());
         assertTrue("Recreation and refresh must not print", jobs.isEmpty());
         verifyDetails(scenario);
-        onView(withText("Reprint kitchen docket")).inRoot(isDialog()).perform(scrollTo(), click());
+        onView(withText("Reprint FOH docket")).inRoot(isDialog()).perform(scrollTo(), click());
         byte[] reprinted = jobs.poll(8, java.util.concurrent.TimeUnit.SECONDS);
-        assertDocket(reprinted);
-        assertEquals(preparation(accepted), preparation(reprinted));
+        assertFoh(reprinted);
         await(() -> sent(viewModel(scenario)));
-        assertNull("Neither action should dispatch a second copy",
+        assertNull("Manual reprint should dispatch one copy",
             jobs.poll(300, java.util.concurrent.TimeUnit.MILLISECONDS));
       } finally {
         receiver.close();
@@ -191,22 +196,68 @@ public class StageFourOrderUiTest {
     }
   }
 
+  @Test
+  @androidx.test.filters.SdkSuppress(minSdkVersion = 28)
+  public void detailedPickupIncludesSyntheticComboAndHolidayTotals() {
+    order.addProperty("status", "NEW");
+    order.remove("estimatedReadyAt");
+    order.addProperty("paymentReference", "SAFE-REF");
+    var snapshot = new com.google.gson.Gson().fromJson(order,
+        dev.techlabs.staffplatform.ordering.model.Order.class);
+    for (int width : new int[]{58, 80}) {
+      var profile = new PrinterProfile();
+      profile.compatibilityConfirmed = true;
+      profile.driver = "escpos";
+      profile.docketFormat = "DETAILED_PICKUP";
+      profile.paperWidth = width;
+      profile.tmM30iiTypographyConfirmed = true;
+      String bytes = new String(
+          dev.techlabs.staffplatform.printing.KitchenDocketService.formatDocket(profile, snapshot, null),
+          java.nio.charset.StandardCharsets.US_ASCII);
+      assertTrue(bytes.contains("\u001dB\u0001"));
+      assertTrue(bytes.endsWith("\u001dVB\u0000"));
+      String text = bytes.replaceAll("\u001b[@2]|\u001b30|\u001b[MaE][\u0000\u0001]|\u001d[!B][\u0000\u0001\u0010\u0011]", "")
+          .replaceAll("\\s+", " ");
+      assertEquals(4, bytes.split("\u001d\\(L\u0002\u0000\u00302", -1).length - 1);
+      for (String expected : new String[]{"4 x Pad Thai",
+          "Subtotal $155.70",
+          "Holiday surcharge (15%) $23.36", "Total $179.06", "SAFE-REF"}) {
+        assertTrue(expected, text.contains(expected));
+      }
+      assertFalse(text.contains("Pickup time"));
+    }
+  }
+
   private static boolean sent(OrdersViewModel viewModel) {
     String status = viewModel.printingStatus.getValue();
-    return status != null && status.contains("Kitchen docket sent");
+    return status != null && status.contains("FOH docket sent");
   }
 
-  private static void assertDocket(byte[] bytes) {
+  private static String assertPreparation(byte[] bytes) {
     assertNotNull("Loopback receiver did not get a docket", bytes);
-    assertTrue(preparation(bytes).contains("2 x Family Dinner Combo"));
-    assertTrue(preparation(bytes).contains("4 x Pad Thai"));
-    assertTrue(preparation(bytes).contains("+ 8 x Sauce"));
-    assertTrue(preparation(bytes).contains("1 x Pad Thai / Vegetable"));
+    String text = new String(bytes, java.nio.charset.StandardCharsets.US_ASCII).replaceAll("\\s+", " ");
+    for (String detail : new String[]{"2 x Family Dinner Combo", "4 x Pad Thai", "8 x Sauce served",
+        "1 x Pad Thai", "Vegetable", "Pack the ordinary Pad Thai separately."}) {
+      assertTrue(detail, text.contains(detail));
+    }
+    assertArrayEquals(new byte[]{0x1d, 'V', 'B', 0},
+        java.util.Arrays.copyOfRange(bytes, bytes.length - 4, bytes.length));
+    return text;
   }
 
-  private static String preparation(byte[] bytes) {
-    String text = new String(bytes, java.nio.charset.StandardCharsets.US_ASCII);
-    return text.substring(text.indexOf("2 x Family Dinner Combo"));
+  private static void assertFoh(byte[] bytes) {
+    String text = assertPreparation(bytes);
+    for (String detail : new String[]{"FOH COPY", "$139.80", "$15.90", "$23.36", "$179.06", "PAYMENT DUE"}) {
+      assertTrue(detail, text.contains(detail));
+    }
+  }
+
+  private static void assertKitchen(byte[] bytes) {
+    String text = assertPreparation(bytes);
+    assertTrue(text.contains("KITCHEN COPY"));
+    for (String forbidden : new String[]{"$", "Payment", "Subtotal", "Total", "Phone", "Amount", "Included"}) {
+      assertFalse(forbidden, text.contains(forbidden));
+    }
   }
 
   private static void assertSidebar(ActivityScenario<MainActivity> scenario, boolean expanded) {

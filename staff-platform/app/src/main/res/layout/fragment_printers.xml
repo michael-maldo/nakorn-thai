@@ -31,6 +31,7 @@
             <TextView android:id="@+id/printerIdentity" android:layout_width="match_parent" android:layout_height="wrap_content"  />
             <Spinner android:id="@+id/printerDriver" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:contentDescription="Printer driver" />
             <CheckBox android:id="@+id/printerCompatible" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="I confirm this printer supports the selected ESC/POS driver" />
+            <CheckBox android:id="@+id/printerEnhancedTypography" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="I confirm this endpoint is an Epson TM-m30II with calibrated typography and column mode" />
             <Spinner android:id="@+id/printerPaper" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:contentDescription="Paper width" />
             <TextView android:id="@+id/printerCapabilities" android:layout_width="match_parent" android:layout_height="wrap_content"  />
             <EditText android:id="@+id/printerTimezone" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Timezone (e.g. Australia/Melbourne)" android:inputType="text" android:singleLine="true" android:minHeight="48dp" />
