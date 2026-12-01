@@ -5,7 +5,6 @@ import dev.techlabs.staffplatform.identity.data.SessionManager;
 import dev.techlabs.staffplatform.shared.network.ApiFailure;
 import java.io.IOException;
 import java.util.concurrent.CompletableFuture;
-import okhttp3.HttpUrl;
 
 final class GoogleReviewsRepository {
     static final String GOOGLE = "api/staff/restaurant/integrations/google";
@@ -64,14 +63,10 @@ final class GoogleReviewsRepository {
         });
     }
 
-    static String reviewPath(String search, int publication, int stars, int sort, int page) {
-        String path = new HttpUrl.Builder().scheme("https").host("localhost")
-                .addPathSegments(REVIEWS)
-                .addQueryParameter("query", search)
-                .addQueryParameter("publication", new String[]{"all", "featured", "unfeatured"}[publication])
-                .addQueryParameter("stars", Integer.toString(stars))
-                .addQueryParameter("sort", new String[]{"newest", "oldest", "highest", "lowest"}[sort])
-                .addQueryParameter("page", Integer.toString(page)).build().encodedQuery();
-        return REVIEWS + "?" + path;
+    static JsonObject pageRequest(int sort, String cursor) {
+        JsonObject request = new JsonObject();
+        request.addProperty("order", new String[]{"RECENT", "HIGHEST", "LOWEST"}[sort]);
+        if (cursor != null) request.addProperty("cursor", cursor);
+        return request;
     }
 }

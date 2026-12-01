@@ -3,7 +3,7 @@
     <string name="gr_title">Google Reviews</string>
     <string name="gr_subtitle">Manage customer feedback and featured website testimonials.</string>
     <string name="gr_manage_connection">Manage Connection</string>
-    <string name="gr_sync">Sync Now</string>
+    <string name="gr_sync">Load reviews</string>
     <string name="gr_retry_configuration">Retry Configuration</string>
     <string name="gr_connect_title">Connect Google Business Profile</string>
     <string name="gr_connect_description">Connect Nakorn Thai’s Google Business Profile to manage customer reviews.</string>
@@ -23,14 +23,14 @@
     <string name="gr_diag_sign_in">The backend rejected the staff session. Sign in again with an administrator account.</string>
     <string name="gr_diag_route_unauthorized">Your administrator session is valid, but the backend rejected the Google Reviews route. Ask your backend administrator to check the deployed version and route permissions.</string>
     <string name="gr_diag_access_denied">The backend denied Google Reviews access for this administrator account. Ask your backend administrator to check the route permissions.</string>
-    <string name="gr_last_synced">Last successful sync %1$s</string>
-    <string name="gr_never_synced">Not yet synchronized</string>
+    <string name="gr_last_synced">Last successful review load %1$s</string>
+    <string name="gr_never_synced">No review page loaded yet</string>
     <dimen name="gr_connection_max_width">620dp</dimen>
-    <string name="gr_search">Search reviews…</string>
+    <string name="gr_search">Search this page…</string>
     <string name="gr_feature">Feature on website</string>
     <string name="gr_visibility_help">Selected reviews may appear in Nakorn Thai’s curated homepage testimonial section.</string>
     <string name="gr_curated">This is a curated selection of Google reviews. The complete review feed is available on Google.</string>
-    <string name="gr_public_pending">Public display requires approval for this use of Google Business Profile content. You can prepare your selections here.</string>
+    <string name="gr_public_pending">Public display and featured selections are unavailable for Google Business Profile reviews.</string>
     <string name="gr_attribution">Review source: Google</string>
     <string name="gr_rating_description">%1$d out of 5 stars</string>
     <string name="gr_selected_count">%1$d reviews selected</string>
@@ -41,4 +41,12 @@
     <dimen name="gr_pane_gap">16dp</dimen>
     <dimen name="gr_touch_target">48dp</dimen>
     <color name="gr_stars">#A65E0D</color>
+    <string name="gr_rating_unavailable">—</string>
+    <string name="gr_snapshot_unavailable">Load reviews to open the first page. Search and star filters apply to the open page.</string>
+    <string name="gr_review_page">Review page %1$d</string>
+    <string name="gr_loading_page">Loading reviews…</string>
+    <string name="gr_page_expired">This review page expired. Load reviews again.</string>
+    <string name="gr_no_reviews_page">Google returned no reviews on this page.</string>
+    <string name="gr_no_matches_page">No reviews on this page match the current filters.</string>
+    <string name="gr_next_page">Next page</string>
 </resources>

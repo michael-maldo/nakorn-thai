@@ -58,24 +58,32 @@ class GoogleReviewsController {
     @PostMapping(INTEGRATION + "/disconnect")
     ResponseEntity<Map<String, Boolean>> disconnect() { return response(Map.of("revokedAtGoogle", service.disconnect())); }
 
+    record PageRequest(GoogleBusinessClient.ReviewOrder order, String cursor) {}
+
+    @PostMapping(REVIEWS + "/page")
+    ResponseEntity<GoogleReviewsService.Page> reviews(@RequestBody PageRequest request, Authentication staff) {
+        session(staff);
+        String cursor = request.cursor() == null ? "" : request.cursor();
+        if (request.order() == null || cursor.length() > 8500)
+            throw GoogleReviewsService.error(HttpStatus.BAD_REQUEST, "Invalid review page.");
+        return response(service.reviews(request.order(), cursor));
+    }
+
     @GetMapping(REVIEWS)
-    ResponseEntity<GoogleReviewsService.Page> reviews(@RequestParam(defaultValue = "") String query,
-            @RequestParam(defaultValue = "all") String publication, @RequestParam(defaultValue = "0") int stars,
-            @RequestParam(defaultValue = "newest") String sort, @RequestParam(defaultValue = "0") int page) {
-        if (query.length() > 200 || stars < 0 || stars > 5 || page < 0 || page > 10000
-                || !List.of("all", "featured", "unfeatured").contains(publication)
-                || !List.of("newest", "oldest", "highest", "lowest").contains(sort))
-            throw GoogleReviewsService.error(HttpStatus.BAD_REQUEST, "Invalid review filter.");
-        return response(service.reviews(query, publication, stars, sort, page));
+    void retiredReviewList() { retiredSync(); }
+
+    @PostMapping(REVIEWS + "/sync")
+    void retiredSync() {
+        throw GoogleReviewsService.error(HttpStatus.GONE, "Update StaffPlatform to load Google review pages.");
     }
 
     record Selection(Boolean featured) {}
 
     @PatchMapping(REVIEWS + "/{id}/publication")
-    ResponseEntity<Map<String, Boolean>> publication(@PathVariable String id, @RequestBody Selection selection, Authentication staff) {
+    ResponseEntity<Map<String, Boolean>> publication(@PathVariable String id, @RequestBody Selection selection) {
         if (!id.matches("[A-Za-z0-9_-]{43}") || selection.featured() == null)
             throw GoogleReviewsService.error(HttpStatus.BAD_REQUEST, "Invalid publication selection.");
-        service.publication(id, selection.featured(), staff.getName());
+        service.publication();
         return response(Map.of("featured", selection.featured()));
     }
 
@@ -88,16 +96,10 @@ class GoogleReviewsController {
     }
 
     @GetMapping(REVIEWS + "/preview")
-    ResponseEntity<GoogleReviewsService.PublicFeed> preview() { return response(service.feed(true)); }
-
-    @PostMapping(REVIEWS + "/sync")
-    ResponseEntity<GoogleReviewsService.Status> sync(Authentication staff) {
-        service.requestSync();
-        return response(service.status(session(staff)));
-    }
+    ResponseEntity<GoogleReviewsService.PublicFeed> preview() { return response(service.feed()); }
 
     @GetMapping("/api/public/google-reviews")
-    ResponseEntity<GoogleReviewsService.PublicFeed> publicFeed() { return response(service.feed(false)); }
+    ResponseEntity<GoogleReviewsService.PublicFeed> publicFeed() { return response(service.feed()); }
 
     private static UUID session(Authentication staff) {
         if (staff == null || !(staff.getDetails() instanceof UUID id))

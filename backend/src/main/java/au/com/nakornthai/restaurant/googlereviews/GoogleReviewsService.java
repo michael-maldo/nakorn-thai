@@ -4,25 +4,29 @@ import au.com.nakornthai.restaurant.configuration.CredentialCipher;
 import java.security.SecureRandom;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.ZoneOffset;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.Base64;
-import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicBoolean;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.scheduling.TaskScheduler;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.TransactionException;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -32,47 +36,57 @@ import static au.com.nakornthai.restaurant.googlereviews.GoogleBusinessClient.di
 class GoogleReviewsService {
     // The existing backend schema enforces a single restaurant, with ID 1.
     private static final short RESTAURANT = 1;
+    private static final Logger log = LoggerFactory.getLogger(GoogleReviewsService.class);
     private static final String CREDENTIAL = "google-reviews:restaurant:1";
     private static final SecureRandom RANDOM = new SecureRandom();
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
+    private final TransactionTemplate credentialWrites;
     private final GoogleBusinessClient google;
     private final CredentialCipher cipher;
-    private final boolean publicUseApproved;
+    private final Clock clock;
     private final boolean integrationEnabled;
-    private final Duration maximumSnapshotAge;
-    private volatile CachedSnapshot cached;
-    private final AtomicBoolean syncing = new AtomicBoolean();
-    private final AtomicBoolean locationNeedsSync = new AtomicBoolean();
-    private final TaskScheduler scheduler;
-
+    private static final Duration CURSOR_LIFETIME = Duration.ofMinutes(10);
+    private static final long MAX_DISPLAY_MS = 120_000;
+    private static final long TRANSIENT_DISPLAY_MS = 30_000;
+    private static final int MAX_JOINERS = 4;
+    private final Object pageLock = new Object();
+    private InFlight pageRequest;
+    private int pageJoiners;
+    private Instant nextRequest = Instant.EPOCH;
+    private volatile CachedLocation cachedLocation;
+    private final Object tokenRenewal = new Object();
+    private final java.util.concurrent.atomic.AtomicReference<AccessToken> accessToken =
+            new java.util.concurrent.atomic.AtomicReference<>();
     record Settings(boolean enabled, int maximum, String ordering) {}
     record Status(String state, boolean configured, String configurationStatus, boolean publicUseApproved, String businessName,
                   String location, String locationAddress, String mapsUrl, Instant lastAttempt, Instant lastSuccess, String error,
-                  Integer totalReviews, Double rating, long featuredCount) {}
+                  UUID generation) {}
     record Review(String id, String reviewer, int stars, String comment, Instant created,
                   Instant updated, String reply, boolean featured, Instant selectedAt, String attribution) {}
     record PublicReview(String reviewer, int stars, String comment, Instant created, String attribution) {}
     record PublicFeed(boolean enabled, boolean curated, List<PublicReview> reviews) {}
-    record Page(List<Review> reviews, int total, int featuredCount, boolean hasMore) {}
-    private record Connection(String credential, String location, String title, String address, String mapsUrl, boolean expired, UUID generation,
-                              Instant lastAttempt, Instant lastSuccess, String error, Integer total, Double rating, Settings settings) {}
-    private record CachedSnapshot(UUID generation, Instant loaded, GoogleBusinessClient.Snapshot snapshot) {}
+    record Page(List<Review> reviews, Integer totalReviews, Double rating, String nextCursor,
+                long displayForMs, UUID generation) {}
+    private record PageKey(UUID generation, GoogleBusinessClient.ReviewOrder order, String token) {}
+    private record InFlight(PageKey key, CompletableFuture<GoogleBusinessClient.ReviewPage> result) {}
+    private record Connection(String credential, String location, boolean expired, UUID generation,
+                              Instant lastAttempt, Instant lastSuccess, String error, Settings settings) {}
+    private record CachedLocation(UUID generation, Instant expires, GoogleBusinessClient.Location location) {}
+    private record AccessToken(UUID generation, String value, Instant reusableUntil) {}
     private record OAuthAttempt(String hash, UUID session, UUID generation, String verifier, String pending, String error) {}
 
     GoogleReviewsService(JdbcTemplate jdbc, TransactionTemplate transactions, GoogleBusinessClient google,
-                         CredentialCipher cipher, @Value("${GOOGLE_REVIEWS_PUBLIC_USE_APPROVED:false}") boolean publicUseApproved,
-                         @Value("${GOOGLE_REVIEWS_ENABLED:true}") boolean integrationEnabled,
-                         @Value("${google.reviews.sync-delay-ms:${GOOGLE_REVIEWS_SYNC_DELAY_MS:3600000}}") long delay,
-                         @Qualifier("googleReviewsScheduler") TaskScheduler scheduler) {
+                         CredentialCipher cipher, Clock clock,
+                         @Value("${GOOGLE_REVIEWS_ENABLED:true}") boolean integrationEnabled) {
         this.jdbc = jdbc;
         this.transactions = transactions;
+        credentialWrites = new TransactionTemplate(transactions.getTransactionManager());
+        credentialWrites.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.google = google;
         this.cipher = cipher;
-        this.scheduler = scheduler;
-        this.publicUseApproved = publicUseApproved;
+        this.clock = clock;
         this.integrationEnabled = integrationEnabled;
-        maximumSnapshotAge = Duration.ofMillis(Math.min(Math.max(delay, 60_000L), 6_900_000L) + 300_000L);
     }
 
     private String configurationStatus() {
@@ -120,12 +134,17 @@ class GoogleReviewsService {
                 if (token.refresh() != null && !token.refresh().isBlank()) {
                     return jdbc.update("""
                             update google_review_oauth set pending_credential=?
-                            where state_hash=? and expires_at>now()
+                            where state_hash=? and expires_at>now() and exists (
+                                select 1 from staff_session s join staff_user u on u.id=s.user_id
+                                where s.id=staff_session_id and s.revoked_at is null and s.expires_at>now()
+                                and u.enabled and u.role='ADMIN')
                             """, cipher.encrypt(CREDENTIAL, token.refresh()), hash) == 1;
                 }
                 failure = "Google did not grant offline access. Reconnect and approve access.";
             } catch (GoogleBusinessClient.Failure e) {
                 failure = e.getMessage();
+            } catch (IllegalStateException unreadable) {
+                failure = "Stored Google authorization is unreadable. Check credential configuration.";
             }
         }
         jdbc.update("update google_review_oauth set error=? where state_hash=?", failure, hash);
@@ -133,6 +152,7 @@ class GoogleReviewsService {
     }
 
     Status finish(UUID session) {
+        if (!configured()) throw error(HttpStatus.SERVICE_UNAVAILABLE, "Google Reviews setup is incomplete.");
         transactions.executeWithoutResult(tx -> {
             Connection current = connection(true);
             var attempts = jdbc.query("""
@@ -148,14 +168,14 @@ class GoogleReviewsService {
                     where restaurant_id=?
                     """, attempt.pending(), UUID.randomUUID(), RESTAURANT);
             jdbc.update("delete from google_review_oauth where restaurant_id=?", RESTAURANT);
-            cached = null;
+            jdbc.update("delete from google_review_selection where restaurant_id=?", RESTAURANT);
+            txAfterCommit(() -> retireConnection(current.generation()));
         });
         return status(session);
     }
 
     Status status(UUID session) {
         Connection connection = connection(false);
-        var snapshot = snapshot(connection);
         boolean pending = false;
         boolean received = false;
         String oauthError = null;
@@ -170,20 +190,26 @@ class GoogleReviewsService {
                 received = attempts.getFirst().pending() != null;
             }
         }
-        String state = syncing.get() ? "SYNCING" : received ? "AUTHORIZATION_RECEIVED" : pending ? "AUTHORIZATION_REQUIRED"
+        String state = received ? "AUTHORIZATION_RECEIVED" : pending ? "AUTHORIZATION_REQUIRED"
                 : connection.expired() ? "EXPIRED" : oauthError != null ? "ERROR"
                 : connection.credential() == null ? "DISCONNECTED" : connection.location() == null ? "LOCATION_REQUIRED"
                 : connection.error() != null ? "ERROR" : "CONNECTED";
         String readiness = configurationStatus();
-        return new Status(state, readiness.equals("READY"), readiness, publicUseApproved, connection.title(), connection.location(), connection.address(), connection.mapsUrl(),
+        boolean showLocation = readiness.equals("READY") && !connection.expired();
+        var metadata = showLocation ? locationMetadata(connection) : null;
+        return new Status(state, readiness.equals("READY"), readiness, false,
+                metadata == null ? null : metadata.title(), showLocation ? connection.location() : null,
+                metadata == null ? null : metadata.address(), metadata == null ? null : metadata.mapsUrl(),
                 connection.lastAttempt(), connection.lastSuccess(), oauthError != null ? oauthError : connection.error(),
-                connection.total(), connection.rating(),
-                snapshot == null ? featuredCount(connection) : selected(connection, snapshot).size());
+                connection.generation());
     }
 
     List<GoogleBusinessClient.Location> locations() {
-        Connection connection = connection(false);
-        try { return google.locations(access(connection)); }
+        return locations(connection(false)).locations();
+    }
+
+    private GoogleBusinessClient.LocationListing locations(Connection connection) {
+        try { return withAccess(connection, google::locations); }
         catch (GoogleBusinessClient.Failure e) {
             markExpired(connection, e);
             throw error(HttpStatus.BAD_GATEWAY, e.getMessage());
@@ -192,20 +218,24 @@ class GoogleReviewsService {
 
     void location(String resource) {
         Connection original = connection(false);
-        GoogleBusinessClient.Location selected = locations().stream().filter(item -> item.resource().equals(resource))
+        var listing = locations(original);
+        GoogleBusinessClient.Location selected = listing.locations().stream().filter(item -> item.resource().equals(resource))
                 .findFirst().orElseThrow(() -> error(HttpStatus.BAD_REQUEST, "Choose an accessible Google location."));
+        UUID generation = UUID.randomUUID();
         transactions.executeWithoutResult(tx -> {
             Connection current = connection(true);
             if (!current.generation().equals(original.generation()))
                 throw error(HttpStatus.CONFLICT, "The Google connection changed. Reload locations.");
             jdbc.update("""
-                    update google_review_connection set location_resource=?,location_title=?,location_address=?,maps_url=?,metadata_loaded_at=now(),generation=?,
+                    update google_review_connection set location_resource=?,location_title=null,location_address=null,maps_url=null,metadata_loaded_at=null,generation=?,
                         last_attempt=null,last_success=null,sync_error=null,total_reviews=null,overall_rating=null where restaurant_id=?
-                    """, selected.resource(), selected.title(), selected.address(), selected.mapsUrl(), UUID.randomUUID(), RESTAURANT);
-            cached = null;
+                    """, selected.resource(), generation, RESTAURANT);
+            jdbc.update("delete from google_review_selection where restaurant_id=?", RESTAURANT);
+            txAfterCommit(() -> {
+                retireConnection(current.generation());
+                cacheLocation(generation, selected, listing.reusableUntil());
+            });
         });
-        locationNeedsSync.set(true);
-        requestSync();
     }
 
     boolean disconnect() {
@@ -218,7 +248,8 @@ class GoogleReviewsService {
                     where restaurant_id=?
                     """, UUID.randomUUID(), RESTAURANT);
             jdbc.update("delete from google_review_oauth where restaurant_id=?", RESTAURANT);
-            cached = null;
+            jdbc.update("delete from google_review_selection where restaurant_id=?", RESTAURANT);
+            txAfterCommit(() -> retireConnection(current.generation()));
             return revoked;
         }));
     }
@@ -233,98 +264,180 @@ class GoogleReviewsService {
         }
     }
 
-    @Scheduled(fixedDelayString = "${google.reviews.sync-delay-ms:${GOOGLE_REVIEWS_SYNC_DELAY_MS:3600000}}", initialDelay = 10000,
-            scheduler = "googleReviewsScheduler")
-    public void scheduledSync() {
-        if (configured()) sync();
-    }
-
     @Scheduled(fixedDelay = 60000, scheduler = "googleReviewsScheduler")
     public void cleanup() {
-        jdbc.update("delete from google_review_oauth where expires_at<=now()");
+        jdbc.update("""
+                delete from google_review_oauth o where expires_at<=now() or not exists (
+                    select 1 from staff_session s join staff_user u on u.id=s.user_id
+                    where s.id=o.staff_session_id and s.revoked_at is null and s.expires_at>now()
+                    and u.enabled and u.role='ADMIN')
+                """);
         jdbc.update("""
                 update google_review_connection set location_title=null, location_address=null, maps_url=null,
-                    metadata_loaded_at=null where metadata_loaded_at<now()-interval '1 day'
+                    metadata_loaded_at=null
+                where location_title is not null or location_address is not null or maps_url is not null
+                    or metadata_loaded_at is not null
                 """);
         jdbc.update("""
                 update google_review_connection set total_reviews=null, overall_rating=null
-                where (total_reviews is not null or overall_rating is not null)
-                    and last_success < now() - interval '2 hours'
+                where total_reviews is not null or overall_rating is not null
                 """);
-        var current = cached;
-        if (current != null && current.loaded().plus(maximumSnapshotAge).isBefore(Instant.now())) forget(current);
+        jdbc.update("delete from google_review_selection");
+        Instant now = clock.instant();
+        forgetLocationIf(location -> !location.expires().isAfter(now));
+        accessToken.updateAndGet(token -> token != null && token.reusableUntil().isAfter(now) ? token : null);
     }
 
-    private synchronized void forget(CachedSnapshot current) {
-        if (cached == current) cached = null;
-    }
-
-    void requestSync() {
-        if (!configured()) throw error(HttpStatus.SERVICE_UNAVAILABLE, "Google Reviews setup is incomplete. Check the connection status.");
-        if (!syncing.compareAndSet(false, true)) return;
-        try {
-            scheduler.schedule(this::runSync, Instant.now());
-        } catch (RuntimeException failure) {
-            syncing.set(false);
-            throw failure;
+    Page reviews(GoogleBusinessClient.ReviewOrder order, String cursor) {
+        if (!configured()) throw error(HttpStatus.SERVICE_UNAVAILABLE, "Google Reviews setup is incomplete.");
+        Connection current = connection(false);
+        if (current.credential() == null || current.location() == null || current.expired())
+            throw error(HttpStatus.CONFLICT, "Connect Google and select a location before loading reviews.");
+        String token = cursor.isEmpty() ? "" : openCursor(current, order, cursor);
+        PageKey key = new PageKey(current.generation(), order, token);
+        InFlight flight;
+        boolean leader;
+        synchronized (pageLock) {
+            flight = pageRequest;
+            leader = flight == null;
+            if (leader) {
+                if (clock.instant().isBefore(nextRequest)) throw busy();
+                flight = new InFlight(key, new CompletableFuture<>());
+                pageRequest = flight;
+                pageJoiners = 0;
+            } else {
+                if (!flight.key().equals(key) || pageJoiners >= MAX_JOINERS) throw busy();
+                pageJoiners++;
+            }
         }
-    }
-
-    void sync() {
-        if (configured() && syncing.compareAndSet(false, true)) runSync();
-    }
-
-    private void runSync() {
-        locationNeedsSync.set(false);
-        try {
-            transactions.executeWithoutResult(tx -> {
-                // An advisory lock spans the provider request without locking the settings row.
-                // Generation checks discard a result when a different location or grant replaces it.
-                if (!Boolean.TRUE.equals(jdbc.queryForObject(
-                        "select pg_try_advisory_xact_lock(483701, ?)", Boolean.class, (int) RESTAURANT))) return;
-                Connection current = connection(false);
-                if (current.location() == null || current.expired()) return;
-                OffsetDateTime attempted = OffsetDateTime.now(ZoneOffset.UTC);
+        GoogleBusinessClient.ReviewPage result;
+        if (leader) {
+            try {
                 try {
-                    String access = access(current);
-                    var snapshot = google.reviews(access, current.location());
-                    if (current.title() == null) refreshLocationMetadata(current, access);
-                    int updated = jdbc.update("""
-                            update google_review_connection set last_attempt=?,last_success=now(), sync_error=null,
-                                total_reviews=?,overall_rating=? where restaurant_id=? and generation=?
-                            """, attempted, snapshot.total(), snapshot.rating(), RESTAURANT, current.generation());
-                    if (updated == 1) txAfterCommit(() -> cached = new CachedSnapshot(current.generation(), Instant.now(), snapshot));
-                } catch (GoogleBusinessClient.Failure e) {
-                    syncError(current, attempted, e.getMessage(), e.expired);
-                } catch (java.time.format.DateTimeParseException e) {
-                    syncError(current, attempted, "Google returned an invalid review timestamp.", false);
+                    result = fetchPage(current, order, token);
+                } finally {
+                    synchronized (pageLock) {
+                        pageRequest = null;
+                        nextRequest = clock.instant().plusSeconds(1);
+                    }
                 }
-            });
-        } finally {
-            syncing.set(false);
-            if (locationNeedsSync.getAndSet(false) && configured()) requestSync();
+                if (result.viewOnly() || !result.reusableUntil().isAfter(clock.instant()))
+                    flight.result().completeExceptionally(busy());
+                else flight.result().complete(result);
+            } catch (RuntimeException | Error failure) {
+                flight.result().completeExceptionally(failure);
+                throw failure;
+            }
+        } else {
+            try {
+                result = flight.result().get(60, TimeUnit.SECONDS);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                throw busy();
+            } catch (TimeoutException timeout) {
+                throw busy();
+            } catch (ExecutionException failed) {
+                if (failed.getCause() instanceof ResponseStatusException status) throw status;
+                throw error(HttpStatus.BAD_GATEWAY, "Could not load Google reviews.");
+            }
+            if (result.viewOnly() || !result.reusableUntil().isAfter(clock.instant())) throw busy();
         }
+        Connection latest = connection(false);
+        if (latest.expired() || !latest.generation().equals(current.generation()))
+            throw error(HttpStatus.CONFLICT, "The Google connection changed. Reload reviews.");
+        Instant now = clock.instant();
+        String next = result.nextToken().isEmpty() ? null : cipher.encrypt(cursorContext(current, order),
+                now.plus(CURSOR_LIFETIME).getEpochSecond() + ":" + result.nextToken());
+        Duration available = Duration.between(now, result.reusableUntil());
+        long displayForMs = result.viewOnly() ? TRANSIENT_DISPLAY_MS
+                : available.isNegative() ? 0
+                : available.compareTo(Duration.ofMillis(MAX_DISPLAY_MS)) >= 0 ? MAX_DISPLAY_MS : available.toMillis();
+        return new Page(result.reviews().stream().map(GoogleReviewsService::review).toList(),
+                result.total(), result.rating(), next, displayForMs, current.generation());
     }
 
-    private void refreshLocationMetadata(Connection current, String access) {
+    private String openCursor(Connection connection, GoogleBusinessClient.ReviewOrder order, String cursor) {
         try {
-            var metadata = google.locations(access).stream()
-                    .filter(item -> item.resource().equals(current.location())).findFirst().orElse(null);
-            if (metadata != null) jdbc.update("""
-                    update google_review_connection set location_title=?,location_address=?,maps_url=?,metadata_loaded_at=now()
-                    where restaurant_id=? and generation=?
-                    """, metadata.title(), metadata.address(), metadata.mapsUrl(), RESTAURANT, current.generation());
-        } catch (GoogleBusinessClient.Failure ignored) {
-            // Review access is independent of transient location metadata errors.
+            String value = cipher.decrypt(cursorContext(connection, order), cursor);
+            int delimiter = value.indexOf(':');
+            if (delimiter > 0 && Instant.ofEpochSecond(Long.parseLong(value.substring(0, delimiter))).isAfter(clock.instant()))
+                return value.substring(delimiter + 1);
+        } catch (RuntimeException invalid) {
+            // Do not expose provider tokens or verifier details.
+        }
+        throw error(HttpStatus.CONFLICT, "This review page expired. Load reviews again.");
+    }
+
+    private static String cursorContext(Connection connection, GoogleBusinessClient.ReviewOrder order) {
+        return CREDENTIAL + ":cursor:" + connection.generation() + ":" + order;
+    }
+
+    private static ResponseStatusException busy() {
+        return error(HttpStatus.TOO_MANY_REQUESTS, "Wait briefly before requesting another review page.");
+    }
+
+    private GoogleBusinessClient.ReviewPage fetchPage(Connection current, GoogleBusinessClient.ReviewOrder order, String token) {
+        OffsetDateTime attempted = clock.instant().atOffset(ZoneOffset.UTC);
+        try {
+            return transactions.execute(tx -> {
+                if (!Boolean.TRUE.equals(jdbc.queryForObject(
+                        "select pg_try_advisory_xact_lock(483701, ?)", Boolean.class, (int) RESTAURANT))) throw busy();
+                var result = withAccess(current, access -> google.reviews(access, current.location(), order, token));
+                int updated = jdbc.update("""
+                        update google_review_connection set last_attempt=?,last_success=clock_timestamp(),sync_error=null
+                        where restaurant_id=? and generation=? and not authorization_expired
+                        """, attempted, RESTAURANT, current.generation());
+                if (updated != 1) throw error(HttpStatus.CONFLICT, "The Google connection changed. Reload reviews.");
+                return result;
+            });
+        } catch (GoogleBusinessClient.Failure failure) {
+            syncError(current, attempted, failure.getMessage(), failure.expired);
+            throw error(failure.expired ? HttpStatus.CONFLICT : HttpStatus.BAD_GATEWAY, failure.getMessage());
+        } catch (java.time.format.DateTimeParseException invalidTimestamp) {
+            syncError(current, attempted, "Google returned an invalid review timestamp.", false);
+            throw error(HttpStatus.BAD_GATEWAY, "Google returned an invalid review timestamp.");
+        } catch (DataAccessException | TransactionException failure) {
+            log.warn("Google review page could not finish its database transaction");
+            try {
+                syncError(current, attempted, "Could not record the Google review request.", false);
+            } catch (DataAccessException | TransactionException unavailable) {
+                log.warn("Google review page failure could not be recorded");
+            }
+            throw error(HttpStatus.SERVICE_UNAVAILABLE, "Could not load Google reviews.");
         }
     }
 
-    private void syncError(Connection current, OffsetDateTime attempt, String message, boolean expired) {
+    private GoogleBusinessClient.Location locationMetadata(Connection connection) {
+        var metadata = cachedLocation;
+        return metadata != null && metadata.generation().equals(connection.generation())
+                && metadata.expires().isAfter(clock.instant()) ? metadata.location() : null;
+    }
+
+    private synchronized void cacheLocation(UUID generation, GoogleBusinessClient.Location location, Instant providerDeadline) {
+        Instant now = clock.instant();
+        if (!providerDeadline.isAfter(now)) return;
+        Instant localDeadline = now.plus(Duration.ofDays(1));
+        cachedLocation = new CachedLocation(generation,
+                providerDeadline.isBefore(localDeadline) ? providerDeadline : localDeadline, location);
+    }
+
+    private synchronized void forgetLocationIf(java.util.function.Predicate<CachedLocation> condition) {
+        if (cachedLocation != null && condition.test(cachedLocation)) cachedLocation = null;
+    }
+
+    private void retireConnection(UUID generation) {
+        forgetLocationIf(location -> location.generation().equals(generation));
+        accessToken.updateAndGet(token -> token != null && token.generation().equals(generation) ? null : token);
+    }
+
+    private int syncError(Connection current, OffsetDateTime attempt, String message, boolean expired) {
         int updated = jdbc.update("""
-                update google_review_connection set last_attempt=?, authorization_expired=?,sync_error=?
-                where restaurant_id=? and generation=?
-                """, attempt, expired, message, RESTAURANT, current.generation());
-        if (updated == 1 && expired) cached = null;
+                update google_review_connection set last_attempt=?, authorization_expired=(authorization_expired or ?),sync_error=?
+                where restaurant_id=? and generation=? and (last_attempt is null or last_attempt<=?)
+                    and (not authorization_expired or ?)
+                """, attempt, expired, message, RESTAURANT, current.generation(), attempt, expired);
+        if (updated == 1 && expired) retireConnection(current.generation());
+        return updated;
     }
 
     private static void txAfterCommit(Runnable operation) {
@@ -334,124 +447,100 @@ class GoogleReviewsService {
                 });
     }
 
-    Page reviews(String query, String publication, int stars, String sort, int page) {
-        Connection connection = connection(false);
-        var snapshot = snapshot(connection);
-        if (snapshot == null && configured() && connection.location() != null && !connection.expired()
-                && connection.error() == null && connection.lastSuccess() != null) {
-            requestSync();
-        }
-        if (snapshot == null) return new Page(List.of(), 0, 0, false);
-        var selections = selections(connection);
-        String term = query.strip().toLowerCase(Locale.ROOT);
-        Comparator<Review> newest = Comparator.comparing(Review::created).reversed().thenComparing(Review::id);
-        Comparator<Review> order = switch (sort) {
-            case "oldest" -> Comparator.comparing(Review::created).thenComparing(Review::id);
-            case "highest" -> Comparator.comparingInt(Review::stars).reversed().thenComparing(newest);
-            case "lowest" -> Comparator.comparingInt(Review::stars).thenComparing(newest);
-            default -> newest;
-        };
-        var filtered = snapshot.reviews().stream().map(item -> review(item, selections.get(digest(item.id()))))
-                .filter(review -> stars == 0 || review.stars() == stars)
-                .filter(review -> !publication.equals("featured") || review.featured())
-                .filter(review -> !publication.equals("unfeatured") || !review.featured())
-                .filter(review -> term.isEmpty() || review.reviewer().toLowerCase(Locale.ROOT).contains(term)
-                        || review.comment().toLowerCase(Locale.ROOT).contains(term))
-                .sorted(order).toList();
-        int start = Math.min(page * 25, filtered.size());
-        int end = Math.min(start + 25, filtered.size());
-        int featured = (int) snapshot.reviews().stream().filter(item -> selections.containsKey(digest(item.id()))).count();
-        return new Page(filtered.subList(start, end), filtered.size(), featured, end < filtered.size());
+    void publication() {
+        throw error(HttpStatus.FORBIDDEN, "Google review featuring is unavailable.");
     }
 
-    void publication(String id, boolean featured, String actor) {
-        transactions.executeWithoutResult(tx -> {
-            Connection current = connection(true);
-            var snapshot = snapshot(current);
-            if (snapshot == null || snapshot.reviews().stream().noneMatch(item -> digest(item.id()).equals(id)))
-                throw error(HttpStatus.NOT_FOUND, "This review is unavailable. Sync reviews and try again.");
-            jdbc.update("""
-                    insert into google_review_selection(restaurant_id,location_id,review_key,featured,updated_by)
-                    values (?,?,?,?,?) on conflict (restaurant_id,location_id,review_key) do update
-                    set featured=excluded.featured, updated_by=excluded.updated_by, updated_at=now()
-                    where google_review_selection.featured<>excluded.featured
-                    """, RESTAURANT, locationId(current), id, featured, actor);
-        });
+    Settings settings() {
+        Settings saved = connection(false).settings();
+        return new Settings(false, saved.maximum(), saved.ordering());
     }
-
-    Settings settings() { return connection(false).settings(); }
 
     Settings save(Settings settings) {
+        if (settings.enabled()) throw error(HttpStatus.FORBIDDEN, "Public Google review display is unavailable.");
         if (!Set.of(3, 6, 9).contains(settings.maximum()) || settings.ordering() == null
                 || !Set.of("NEWEST_SELECTED", "ROTATE").contains(settings.ordering()))
             throw error(HttpStatus.BAD_REQUEST, "Choose a supported review count and ordering.");
         jdbc.update("""
-                update google_review_connection set homepage_enabled=?,homepage_limit=?,homepage_order=?,
+                update google_review_connection set homepage_enabled=false,homepage_limit=?,homepage_order=?,
                     settings_updated_at=now() where restaurant_id=?
-                """, settings.enabled(), settings.maximum(), settings.ordering(), RESTAURANT);
+                """, settings.maximum(), settings.ordering(), RESTAURANT);
         return settings;
     }
 
-    PublicFeed feed(boolean preview) {
-        Connection connection = connection(false);
-        Settings settings = connection.settings();
-        boolean enabled = publicUseApproved && settings.enabled() && snapshot(connection) != null && connection.error() == null;
-        var snapshot = snapshot(connection);
-        if (snapshot == null || (!preview && !enabled))
-            return new PublicFeed(enabled, true, List.of());
-        var selected = selected(connection, snapshot);
-        if (settings.ordering().equals("ROTATE") && selected.size() > 1) {
-            int offset = Math.floorMod(Instant.now().getEpochSecond() / 86400, selected.size());
-            java.util.Collections.rotate(selected, -offset);
-        }
-        return new PublicFeed(enabled, true, selected.stream().limit(settings.maximum())
-                .map(item -> new PublicReview(item.reviewer(), item.stars(), item.comment(), item.created(), item.attribution()))
-                .toList());
+    PublicFeed feed() {
+        return new PublicFeed(false, true, List.of());
     }
 
-    private List<Review> selected(Connection connection, GoogleBusinessClient.Snapshot snapshot) {
-        var selections = selections(connection);
-        return snapshot.reviews().stream().map(item -> review(item, selections.get(digest(item.id()))))
-                .filter(Review::featured).sorted(Comparator.comparing(Review::selectedAt).reversed().thenComparing(Review::id))
-                .collect(java.util.stream.Collectors.toCollection(java.util.ArrayList::new));
-    }
-
-    private Map<String, Instant> selections(Connection current) {
-        if (current.location() == null) return Map.of();
-        return jdbc.query("""
-                select review_key,updated_at from google_review_selection
-                where restaurant_id=? and location_id=? and featured
-                """, result -> {
-            Map<String, Instant> values = new java.util.HashMap<>();
-            while (result.next()) values.put(result.getString("review_key"), instant(result, "updated_at"));
-            return values;
-        }, RESTAURANT, locationId(current));
-    }
-
-    private long featuredCount(Connection current) { return selections(current).size(); }
-
-    private static Review review(GoogleBusinessClient.Review item, Instant selected) {
+    private static Review review(GoogleBusinessClient.Review item) {
         return new Review(digest(item.id()), item.reviewer(), item.stars(), item.comment(), item.created(), item.updated(),
-                item.reply(), selected != null, selected, "Google");
-    }
-
-    private GoogleBusinessClient.Snapshot snapshot(Connection connection) {
-        var current = cached;
-        return !configured() || current == null || connection.expired() || !current.generation().equals(connection.generation())
-                || !current.loaded().plus(maximumSnapshotAge).isAfter(Instant.now()) ? null : current.snapshot();
+                item.reply(), false, null, "Google");
     }
 
     private void markExpired(Connection connection, GoogleBusinessClient.Failure failure) {
-        if (failure.expired) jdbc.update("""
+        if (!failure.expired) return;
+        int updated = jdbc.update("""
                 update google_review_connection set authorization_expired=true,sync_error=?
                 where restaurant_id=? and generation=?
                 """, failure.getMessage(), RESTAURANT, connection.generation());
+        if (updated == 1) retireConnection(connection.generation());
     }
 
-    private String access(Connection connection) {
-        if (!configured() || connection.credential() == null || connection.expired())
-            throw error(HttpStatus.CONFLICT, "Connect Google before selecting a location or syncing.");
-        return google.refresh(cipher.decrypt(CREDENTIAL, connection.credential())).access();
+    private <T> T withAccess(Connection connection, java.util.function.Function<String, T> operation) {
+        google.checkReadCooldown();
+        String token = access(connection);
+        try {
+            return operation.apply(token);
+        } catch (GoogleBusinessClient.Failure failure) {
+            if (!failure.unauthorized) throw failure;
+        }
+        invalidateAccess(connection.generation(), token);
+        // A rejected access token alone does not establish that the grant was revoked.
+        String replacement = access(connection);
+        try {
+            return operation.apply(replacement);
+        } catch (GoogleBusinessClient.Failure failure) {
+            if (failure.unauthorized) invalidateAccess(connection.generation(), replacement);
+            throw failure;
+        }
+    }
+
+    private void invalidateAccess(UUID generation, String value) {
+        accessToken.updateAndGet(token -> token != null && token.generation().equals(generation)
+                && token.value().equals(value) ? null : token);
+    }
+
+    private String access(Connection requested) {
+        synchronized (tokenRenewal) {
+            Connection current = connection(false);
+            if (!configured() || current.credential() == null || current.expired()
+                    || !current.generation().equals(requested.generation()))
+                throw error(HttpStatus.CONFLICT, "The Google connection is unavailable or changed.");
+            Instant started = clock.instant();
+            AccessToken existing = accessToken.get();
+            if (existing != null && existing.generation().equals(current.generation())
+                    && existing.reusableUntil().isAfter(started)) return existing.value();
+
+            String refresh;
+            try {
+                refresh = cipher.decrypt(CREDENTIAL, current.credential());
+            } catch (IllegalStateException unreadable) {
+                throw new GoogleBusinessClient.Failure("Stored Google authorization is unreadable. Check credential configuration.", false);
+            }
+            var token = google.refresh(refresh);
+            // The provider does not normally send a new refresh token. Preserve an explicitly rotated token.
+            if (token.refresh() != null && !token.refresh().isBlank() && !token.refresh().equals(refresh)) {
+                // Commit the replacement independently of review pagination or snapshot persistence.
+                Integer updated = credentialWrites.execute(tx -> jdbc.update("""
+                        update google_review_connection set refresh_credential=?
+                        where restaurant_id=? and generation=? and refresh_credential=?
+                        """, cipher.encrypt(CREDENTIAL, token.refresh()), RESTAURANT, current.generation(), current.credential()));
+                if (!Integer.valueOf(1).equals(updated)) throw error(HttpStatus.CONFLICT, "The Google connection changed.");
+            }
+            long safeLifetime = Math.min(Math.max(token.expiresIn(), 0), 3600) - 60;
+            if (safeLifetime > 0) accessToken.set(new AccessToken(current.generation(), token.access(), started.plusSeconds(safeLifetime)));
+            return token.access();
+        }
     }
 
     private Connection connection(boolean lock) {
@@ -461,10 +550,8 @@ class GoogleReviewsService {
 
     private Connection connection(ResultSet rs, int row) throws SQLException {
         return new Connection(rs.getString("refresh_credential"), rs.getString("location_resource"),
-                rs.getString("location_title"), rs.getString("location_address"), rs.getString("maps_url"),
                 rs.getBoolean("authorization_expired"), rs.getObject("generation", UUID.class),
                 instant(rs, "last_attempt"), instant(rs, "last_success"), rs.getString("sync_error"),
-                rs.getObject("total_reviews", Integer.class), rs.getObject("overall_rating", Double.class),
                 new Settings(rs.getBoolean("homepage_enabled"), rs.getInt("homepage_limit"), rs.getString("homepage_order")));
     }
 
@@ -476,10 +563,6 @@ class GoogleReviewsService {
     private static Instant instant(ResultSet rs, String column) throws SQLException {
         OffsetDateTime date = rs.getObject(column, OffsetDateTime.class);
         return date == null ? null : date.toInstant();
-    }
-
-    private static String locationId(Connection connection) {
-        return digest(connection.location().substring(connection.location().lastIndexOf('/') + 1));
     }
 
     private static String random() {

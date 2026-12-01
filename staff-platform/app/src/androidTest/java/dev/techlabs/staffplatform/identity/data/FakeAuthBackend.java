@@ -70,7 +70,7 @@ public final class FakeAuthBackend implements AuthBackend {
   }
   @Override public com.google.gson.JsonObject protectedPost(String path,String csrf,String bearer,
       com.google.gson.JsonObject body,java.util.function.BooleanSupplier allowed)throws IOException {
-    if (allowed.getAsBoolean() && google.handles(path)) return google.post(path);
+    if (allowed.getAsBoolean() && google.handles(path)) return google.post(path, body);
     if (!allowed.getAsBoolean() || !path.startsWith("api/staff/timekeeping/"))throw new IOException("Unexpected fixture write.");
     timekeepingWrites.incrementAndGet();
     if(path.endsWith("clock-in"))fixtureOpen=true;

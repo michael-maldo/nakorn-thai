@@ -25,14 +25,11 @@ import androidx.lifecycle.ViewModelProvider;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.button.MaterialButtonToggleGroup;
 import com.google.android.material.card.MaterialCardView;
-import com.google.android.material.checkbox.MaterialCheckBox;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.tabs.TabLayout;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
-import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import dev.techlabs.staffplatform.R;
 import dev.techlabs.staffplatform.databinding.FragmentGoogleReviewsBinding;
@@ -44,12 +41,11 @@ import java.util.Arrays;
 import static dev.techlabs.staffplatform.features.googlereviews.GoogleReviewsViewModel.*;
 
 public final class GoogleReviewsFragment extends Fragment {
-    private static final String[] PUBLICATION = {"All", "Featured", "Not featured"};
     private static final String[] RATINGS = {"All ratings", "1 star", "2 stars", "3 stars", "4 stars", "5 stars"};
-    private static final String[] SORT = {"Newest first", "Oldest first", "Highest rating", "Lowest rating"};
+    private static final String[] SORT = {"Recently updated", "Highest rating", "Lowest rating"};
     private FragmentGoogleReviewsBinding binding;
     private GoogleReviewsViewModel model;
-    private final TextView[] stats = new TextView[3];
+    private final TextView[] stats = new TextView[2];
     private LinearLayout list, detail, controls;
     private ScrollView listScroll, detailScroll;
     private TextInputEditText search;
@@ -58,7 +54,6 @@ public final class GoogleReviewsFragment extends Fragment {
     private boolean split, rendering;
     private int availableWidth;
     private String detailId = "";
-    private boolean editEnabled;
     private int editMaximum, editOrdering;
     private JsonObject settingsBaseline;
     private int previousReviewCount, previousPage;
@@ -71,12 +66,14 @@ public final class GoogleReviewsFragment extends Fragment {
     @Override public void onViewCreated(@NonNull View view, Bundle saved) {
         model = new ViewModelProvider(this).get(GoogleReviewsViewModel.class);
         if (saved != null && model.tab < 0) model.tab = saved.getInt("googleReviewsTab", -1);
-        String[] titles = {"Total Reviews", "Overall Rating", "Featured Reviews"};
+        String[] titles = {"Total Reviews", "Overall Rating"};
         for (int i = 0; i < titles.length; i++) {
             MaterialCardView card = card();
             LinearLayout content = column();
             content.setPadding(dp(8), dp(6), dp(8), dp(6));
             stats[i] = styledText("—", com.google.android.material.R.attr.textAppearanceTitleLarge);
+            stats[i].setMaxLines(1);
+            stats[i].setEllipsize(android.text.TextUtils.TruncateAt.END);
             content.addView(stats[i]);
             content.addView(styledText(titles[i], com.google.android.material.R.attr.textAppearanceLabelMedium));
             card.addView(content);
@@ -94,7 +91,7 @@ public final class GoogleReviewsFragment extends Fragment {
             @Override public void onTabReselected(TabLayout.Tab tab) {}
         });
         binding.grManageConnection.setOnClickListener(v -> model.setTab(1));
-        binding.grSync.setOnClickListener(v -> model.sync());
+        binding.grSync.setOnClickListener(v -> model.loadReviews(false));
         view.addOnLayoutChangeListener((v, l, t, r, b, oldL, oldT, oldR, oldB) -> {
             int width = r - l;
             if (width == availableWidth) return;
@@ -183,10 +180,11 @@ public final class GoogleReviewsFragment extends Fragment {
         String heading = name.isEmpty() ? "Google Business Profile" : name;
         binding.grStatus.setText(heading + (address.isEmpty() ? "" : "\n" + address) + "\n" + label + " · "
                 + (sync.isEmpty() ? getString(R.string.gr_never_synced) : getString(R.string.gr_last_synced, date(sync, true))));
-        binding.grSync.setEnabled(model.connectable() && !model.busy && !state.equals("SYNCING") && !state.equals("EXPIRED"));
+        binding.grSync.setVisibility(model.tab == 0 ? View.VISIBLE : View.GONE);
+        binding.grSync.setEnabled(model.canLoadReviews());
         stats[0].setText(value("totalReviews"));
-        stats[1].setText(value("rating"));
-        stats[2].setText(model.status == null ? "—" : Integer.toString(model.featured));
+        stats[1].setText(GoogleReviewRating.format(text(model.reviewSummary, "rating"),
+                getResources().getConfiguration().getLocales().get(0), getString(R.string.gr_rating_unavailable)));
         String message = model.error != null ? model.error : model.notice;
         if (message == null && model.tab != 1 && !model.connectable()) {
             int explanation = diagnosticExplanation();
@@ -243,7 +241,7 @@ public final class GoogleReviewsFragment extends Fragment {
     }
 
     private String value(String key) {
-        String value = text(model.status, key);
+        String value = text(model.reviewSummary, key);
         return value.isEmpty() ? "—" : value;
     }
 
@@ -295,48 +293,42 @@ public final class GoogleReviewsFragment extends Fragment {
     private void showFilters() {
         LinearLayout form = column();
         form.setPadding(dimension(R.dimen.gr_page_padding), dp(8), dimension(R.dimen.gr_page_padding), 0);
-        Spinner publication = spinner(form, "Publication", PUBLICATION, model.publication);
+
         Spinner stars = spinner(form, "Star rating", RATINGS, model.stars);
         Spinner sort = spinner(form, "Sort", SORT, model.sort);
         new MaterialAlertDialogBuilder(requireContext()).setTitle("Filters and sort").setView(form)
                 .setNegativeButton("Cancel", null)
                 .setNeutralButton("Clear Filters", (dialog, which) -> {
                     search.setText("");
-                    model.filters(0, 0, 0);
+                    model.filters(0, 0);
                 })
                 .setPositiveButton("Apply", (dialog, which) ->
-                        model.filters(publication.getSelectedItemPosition(), stars.getSelectedItemPosition(),
+                        model.filters(stars.getSelectedItemPosition(),
                                 sort.getSelectedItemPosition())).show();
     }
 
     private void renderReviews() {
         if (!search.getText().toString().equals(model.query)) search.setText(model.query);
-        int scroll = model.page == previousPage && model.reviews.size() >= previousReviewCount ? listScroll.getScrollY() : 0;
+        var visible = model.visibleReviews();
+        int scroll = model.page == previousPage && visible.size() >= previousReviewCount ? listScroll.getScrollY() : 0;
         previousPage = model.page;
-        previousReviewCount = model.reviews.size();
+        previousReviewCount = visible.size();
         list.removeAllViews();
-        if (model.publication != 0 || model.stars != 0 || model.sort != 0)
-            list.addView(body(PUBLICATION[model.publication] + " · " + RATINGS[model.stars] + " · " + SORT[model.sort]));
-        if (model.reviews.isEmpty()) {
-            if (model.loadingReviews) list.addView(body("Loading reviews…"));
-            else if (text(model.status, "location").isEmpty())
-                list.addView(button("Connect Google Business Profile", () -> model.setTab(1)));
-            else list.addView(body("No reviews match the current filters."));
-        }
-        for (JsonObject review : model.reviews) list.addView(reviewCard(review, false));
-        if (model.page > 0 || model.hasMore) {
-            LinearLayout pagination = new LinearLayout(requireContext());
-            if (model.page > 0) {
-                MaterialButton previous = button("Previous page", () -> model.loadReviews(model.page - 1));
-                previous.setEnabled(!model.loadingReviews);
-                pagination.addView(previous, new LinearLayout.LayoutParams(0, -2, 1));
-            }
-            if (model.hasMore) {
-                MaterialButton next = button("Next page", () -> model.loadReviews(model.page + 1));
-                next.setEnabled(!model.loadingReviews);
-                pagination.addView(next, new LinearLayout.LayoutParams(0, -2, 1));
-            }
-            list.addView(pagination);
+        if (model.stars != 0 || model.sort != 0)
+            list.addView(body(RATINGS[model.stars] + " · " + SORT[model.sort]));
+        if (model.page > 0) list.addView(body(getString(R.string.gr_review_page, model.page)));
+        if (model.loadingReviews) list.addView(body(getString(R.string.gr_loading_page)));
+        else if (text(model.status, "location").isEmpty())
+            list.addView(button("Manage Google connection", () -> model.setTab(1)));
+        else if (model.pageExpired) list.addView(body(getString(R.string.gr_page_expired)));
+        else if (model.reviewSummary == null) list.addView(body(getString(R.string.gr_snapshot_unavailable)));
+        else if (visible.isEmpty()) list.addView(body(getString(model.reviews.isEmpty()
+                ? R.string.gr_no_reviews_page : R.string.gr_no_matches_page)));
+        for (JsonObject review : visible) list.addView(reviewCard(review));
+        if (model.nextCursor != null) {
+            MaterialButton next = button(getString(R.string.gr_next_page), () -> model.loadReviews(true));
+            next.setEnabled(model.canLoadReviews());
+            list.addView(next);
         }
         ScrollView currentScroll = listScroll;
         currentScroll.post(() -> currentScroll.scrollTo(0, scroll));
@@ -356,25 +348,19 @@ public final class GoogleReviewsFragment extends Fragment {
         } else if (model.selected == null) dismissDetails();
     }
 
-    private MaterialCardView reviewCard(JsonObject review, boolean preview) {
+    private MaterialCardView reviewCard(JsonObject review) {
         MaterialCardView card = (MaterialCardView) getLayoutInflater().inflate(R.layout.item_google_review, list, false);
         set(card, R.id.gr_reviewer, text(review, "reviewer"));
         set(card, R.id.gr_review_date, date(text(review, "created"), false));
         rating(card.findViewById(R.id.gr_rating), number(review, "stars"));
         set(card, R.id.gr_comment, text(review, "comment"));
-        if (preview) {
-            set(card, R.id.gr_publication_status, getString(R.string.gr_attribution));
-            card.findViewById(R.id.gr_feature).setVisibility(View.GONE);
-        } else {
-            TextView publication = card.findViewById(R.id.gr_publication_status);
-            publication.setText(publicationLabel(review));
-            bindCheckbox(card.findViewById(R.id.gr_feature), review);
-            card.setClickable(true);
-            card.setFocusable(true);
-            card.setOnClickListener(v -> openDetails(review));
-            if (split && text(review, "id").equals(text(model.selected, "id")))
-                card.setStrokeColor(MaterialColors.getColor(card, com.google.android.material.R.attr.colorPrimary));
-        }
+        set(card, R.id.gr_publication_status, getString(R.string.gr_attribution));
+        card.findViewById(R.id.gr_feature).setVisibility(View.GONE);
+        card.setClickable(true);
+        card.setFocusable(true);
+        card.setOnClickListener(v -> openDetails(review));
+        if (split && text(review, "id").equals(text(model.selected, "id")))
+            card.setStrokeColor(MaterialColors.getColor(card, com.google.android.material.R.attr.colorPrimary));
         return card;
     }
 
@@ -410,29 +396,8 @@ public final class GoogleReviewsFragment extends Fragment {
             content.addView(title("Owner response"));
             content.addView(body(text(review, "reply")));
         }
-        content.addView(title("Website visibility"));
-        content.addView(body(getString(R.string.gr_visibility_help)));
-        MaterialCheckBox check = new MaterialCheckBox(requireContext());
-        check.setText(R.string.gr_feature);
-        check.setMinHeight(dimension(R.dimen.gr_touch_target));
-        bindCheckbox(check, review);
-        content.addView(check);
-        content.addView(body(publicationLabel(review)));
+        content.addView(body(getString(R.string.gr_attribution)));
         return content;
-    }
-
-    private void bindCheckbox(MaterialCheckBox check, JsonObject review) {
-        check.setChecked(text(review, "id").equals(model.savingReview) ? model.desiredFeatured : flag(review, "featured"));
-        check.setEnabled(model.savingReview == null && model.allowed() && !model.connection().equals("EXPIRED"));
-        check.setOnCheckedChangeListener((button, checked) -> {
-            if (!rendering) model.publication(review, checked);
-        });
-    }
-
-    private String publicationLabel(JsonObject review) {
-        if (text(review, "id").equals(model.savingReview)) return "Saving…";
-        if (text(review, "id").equals(model.failedReview)) return "Save failed · Try again";
-        return flag(review, "featured") ? "Featured on website" : "Not featured";
     }
 
     private void renderConnection() {
@@ -521,18 +486,10 @@ public final class GoogleReviewsFragment extends Fragment {
         }
         if (settingsBaseline != model.settings) {
             settingsBaseline = model.settings;
-            editEnabled = flag(model.settings, "enabled");
             editMaximum = number(model.settings, "maximum");
             editOrdering = text(model.settings, "ordering").equals("ROTATE") ? 1 : 0;
         }
-        MaterialSwitch enabled = new MaterialSwitch(requireContext());
-        enabled.setText("Enable featured Google reviews");
-        enabled.setChecked(editEnabled);
-        enabled.setOnCheckedChangeListener((button, checked) -> editEnabled = checked);
-        enabled.setMinHeight(dimension(R.dimen.gr_touch_target));
-        settings.addView(enabled);
-        settings.addView(body("Allow the public website to display reviews selected by the restaurant owner."));
-        if (!flag(model.status, "publicUseApproved")) settings.addView(body(getString(R.string.gr_public_pending)));
+        settings.addView(body(getString(R.string.gr_public_pending)));
         settings.addView(title("Maximum displayed reviews"));
         MaterialButtonToggleGroup sizes = new MaterialButtonToggleGroup(requireContext());
         sizes.setSingleSelection(true);
@@ -561,21 +518,11 @@ public final class GoogleReviewsFragment extends Fragment {
         });
         MaterialButton save = button(model.busy ? "Saving…" : "Save display settings", () -> {
             View chosen = sizes.findViewById(sizes.getCheckedButtonId());
-            if (chosen != null) model.saveSettings(enabled.isChecked(), (Integer) chosen.getTag(),
+            if (chosen != null) model.saveSettings((Integer) chosen.getTag(),
                     order.getSelectedItemPosition() == 1);
         });
         save.setEnabled(!model.busy);
         settings.addView(save);
-        settings.addView(body(getString(R.string.gr_selected_count, model.featured)));
-        settings.addView(button("Manage Featured Reviews", model::showFeatured));
-        LinearLayout preview = panel(controls);
-        preview.addView(title("Homepage preview"));
-        preview.addView(body(getString(R.string.gr_curated)));
-        if (model.preview.isEmpty()) {
-            preview.addView(title("No featured reviews selected"));
-            preview.addView(body("Select reviews in the Reviews tab to prepare your homepage testimonials."));
-        }
-        for (JsonElement review : model.preview) preview.addView(reviewCard(review.getAsJsonObject(), true));
         ScrollView currentScroll = detailScroll;
         currentScroll.post(() -> { if (renderedTab == 2 && detailScroll == currentScroll) currentScroll.scrollTo(0, scroll); });
     }
